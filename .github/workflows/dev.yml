@@ -65,6 +65,10 @@ jobs:
             ghcr.io/${{ github.repository_owner }}/pocketlog:dev-${{ steps.sha.outputs.short }}
             docker.io/${{ secrets.DOCKERHUB_USERNAME }}/pocketlog:dev
             docker.io/${{ secrets.DOCKERHUB_USERNAME }}/pocketlog:dev-${{ steps.sha.outputs.short }}
+          labels: |
+            org.opencontainers.image.version=dev-${{ steps.sha.outputs.short }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
           build-args: |
             APP_VERSION=dev-${{ steps.sha.outputs.short }}
           cache-from: type=gha
