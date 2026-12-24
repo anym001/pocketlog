@@ -163,7 +163,7 @@ Two static bundles (`i18n/de.json`, `i18n/en.json`); `i18n.js` provides `window.
 
 ## Deployment → [`docs/installation.md`](docs/installation.md)
 
-**User docs:** `README.md` is a short landing page; the details live in `docs/` (`features.md`, `installation.md`, `configuration.md`, `api.md`, `operations.md`). A new env var, feature or CLI command goes into the matching guide, not the README. The README is mirrored to Docker Hub (descriptions capped at 25,000 characters), so its links and images must be absolute URLs.
+**User docs:** `README.md` is a short landing page; the details live in `docs/` (`features.md`, `installation.md`, `configuration.md`, `api.md`, `operations.md`). A new env var, feature or CLI command goes into the matching guide, not the README. The README is mirrored to Docker Hub (descriptions capped at 25,000 characters), so its links and images must be absolute URLs. README: follow the [README style](https://github.com/anym001/.github/blob/HEAD/docs/readme-style.md); CI checks it.
 
 ## Design Conventions (Frontend) → Consult [`DESIGN_CONVENTIONS.md`](DESIGN_CONVENTIONS.md) before every frontend change.
 
