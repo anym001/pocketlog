@@ -9,9 +9,9 @@
 [![GHCR](https://img.shields.io/badge/GHCR-pocketlog-2496ED?logo=docker&logoColor=white)](https://github.com/anym001/pocketlog/pkgs/container/pocketlog)
 [![Docker Hub](https://img.shields.io/badge/Docker%20Hub-pocketlog-2496ED?logo=docker&logoColor=white)](https://hub.docker.com/r/anym001/pocketlog)
 
-> **A privacy-first household budget book you fully self-host — a fast PWA on every
-> device, backed by a real scoped API for automation. No cloud, no third-party
-> accounts, no tracking, no telemetry.**
+**Keep your household budget on your own server.** PocketLog is a fast web app for
+every device that also works offline, with an API for automation. No cloud, no
+third-party accounts, no telemetry.
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/anym001/pocketlog/HEAD/docs/screenshots/ledger.png" alt="Transaction ledger" width="32%">
@@ -26,14 +26,14 @@ SQLite file or your own MariaDB, and the app makes no external connections at al
 ## Features
 
 - **Transactions** with categories, tags, search and bulk actions
-- **Budgets** per category — monthly, quarterly or yearly
-- **Goals** — savings targets and debts, tracked automatically from your transactions
-- **Recurring transactions** — rent, subscriptions and salaries book themselves
-- **Reports & charts** — monthly and yearly overview, trends, category and tag
+- **Budgets** per category: monthly, quarterly or yearly
+- **Goals:** savings targets and debts, tracked automatically from your transactions
+- **Recurring transactions:** rent, subscriptions and salaries book themselves
+- **Reports & charts:** monthly and yearly overview, trends, category and tag
   analysis, forecast
-- **Works offline** — changes sync once you are back online
+- **Works offline:** changes sync once you are back online
 - **CSV import & export**, plus an API with scoped keys for automation
-- **Multi-user** — every user has their own separate data
+- **Multi-user:** every user has their own separate data
 - **English and German**, five display currencies, light and dark theme
 
 More details and screenshots: [Features](https://github.com/anym001/pocketlog/blob/HEAD/docs/features.md)
@@ -42,9 +42,14 @@ More details and screenshots: [Features](https://github.com/anym001/pocketlog/bl
   <img src="https://raw.githubusercontent.com/anym001/pocketlog/HEAD/docs/screenshots/desktop.png" alt="PocketLog on desktop, dark theme" width="96%">
 </p>
 
-## Quick Start
+## Requirements
 
-You need Docker (or Podman). No separate database is required.
+- A machine that runs Docker or Podman, such as a NAS or a home server. No separate
+  database is needed.
+- A reverse proxy with TLS if you want to use it outside your home network
+  ([example](https://github.com/anym001/pocketlog/blob/HEAD/docs/installation.md#reverse-proxy))
+
+## Quick start
 
 ```bash
 docker run -d \
@@ -78,19 +83,19 @@ from easybank and dadat and uploads them on a schedule.
 
 ## Contributing
 
-Pull requests are welcome, always against `dev` — see
-[CONTRIBUTING.md](https://github.com/anym001/pocketlog/blob/HEAD/CONTRIBUTING.md). Please report security issues as described in
+Bug reports and pull requests are welcome, pull requests always against `dev`. Start
+with [CONTRIBUTING.md](https://github.com/anym001/pocketlog/blob/HEAD/CONTRIBUTING.md).
+Please report security issues privately, as described in
 [SECURITY.md](https://github.com/anym001/pocketlog/blob/HEAD/SECURITY.md).
 
 ## License
 
-PocketLog is released under the **GNU Affero General Public License v3.0**
-(AGPL-3.0). You may use, redistribute, and modify the software — if you offer a
-(modified) version as a networked service, you must make the complete source code
-available (AGPL §13). The full license text is in [`LICENSE`](https://github.com/anym001/pocketlog/blob/HEAD/LICENSE).
+[AGPL-3.0](https://github.com/anym001/pocketlog/blob/HEAD/LICENSE). You may use, change
+and share PocketLog. If you offer a modified version as a network service, you must
+publish its source code.
 
 Copyright (C) 2026 anym001
 
 ---
 
-Built with [Claude Code](https://claude.ai/code)
+Built with [Claude Code](https://claude.com/claude-code)
