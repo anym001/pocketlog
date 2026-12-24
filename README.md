@@ -59,9 +59,6 @@ docker run -d \
 Open `http://<host>:8000` and create the first admin account. All data lives under
 `/config`.
 
-**Unraid:** install PocketLog from
-[Community Applications](https://ca.unraid.net/apps/pocketlog-12ekjg31mf8m8n).
-
 The image is also on Docker Hub as `anym001/pocketlog`. For production, pin a fixed
 version instead of `:latest` — see [Image](https://github.com/anym001/pocketlog/blob/HEAD/docs/installation.md#image).
 

@@ -18,12 +18,12 @@ docker run -d \
   -p 8000:8000 \
   -e PUID=1000 -e PGID=1000 \
   -e TZ=Europe/Berlin \
-  -v /mnt/user/appdata/pocketlog:/config \
+  -v /path/to/appdata/pocketlog:/config \
   ghcr.io/anym001/pocketlog:latest
 ```
 
 `PUID`/`PGID` determine which host user owns the files under `/config`
-(see [Configuration](configuration.md)). On Unraid, typically `PUID=99` / `PGID=100`.
+(see [Configuration](configuration.md)).
 
 ## 2. Initial setup
 

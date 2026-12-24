@@ -25,7 +25,7 @@ docker run -d \
   -e DB_HOST=mariadb -e DB_NAME=pocketlog \
   -e DB_USER=pocketlog -e DB_PASSWORD=your-password \
   -e LOG_FILE=/config/logs/audit.log \
-  -v /mnt/user/appdata/pocketlog:/config \
+  -v /path/to/appdata/pocketlog:/config \
   ghcr.io/anym001/pocketlog:latest
 ```
 
@@ -35,9 +35,8 @@ automatically. If the file is not writable, the app continues and logs only to
 `stderr` (with a warning). The mounted `/config` folder persists across container
 updates.
 
-> **Unraid:** Map `/config` to `/mnt/user/appdata/pocketlog` in the template
-> and set `LOG_FILE=/config/logs/audit.log` — the entire app state then lives
-> under a single path in your appdata share.
+> With `LOG_FILE=/config/logs/audit.log`, the entire app state lives under the
+> single host path you mount to `/config`.
 
 **Option B — Docker log driver (platform-side, "12-Factor"):**
 
