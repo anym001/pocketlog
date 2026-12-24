@@ -161,7 +161,10 @@ Central config in `logging_config.py`. Loggers: `pocketlog.api`, `pocketlog.crud
 ## i18n (Locale & Currency)
 Two static bundles (`i18n/de.json`, `i18n/en.json`); `i18n.js` provides `window.I18N` + `tr()`. Full BCP-47 locale stored; translation bundle = primary subtag. `SUPPORTED_LOCALES` must stay in sync across `i18n.js`, `schemas.py`, and `<option>` pickers. Currency is display-only. Both JSON catalogs must have **identical keys**. API returns **stable error codes** for CSV import and password validation; frontend translates them (`importExport.error.*`, `pwd.*`).
 
-## Deployment → [`README.md`](README.md)
+## Deployment → [`docs/installation.md`](docs/installation.md)
+
+**User docs:** `README.md` is a short landing page; the details live in `docs/` (`features.md`, `installation.md`, `configuration.md`, `api.md`, `operations.md`). A new env var, feature or CLI command goes into the matching guide, not the README. The README is mirrored to Docker Hub (descriptions capped at 25,000 characters), so its links and images must be absolute URLs.
+
 ## Design Conventions (Frontend) → Consult [`DESIGN_CONVENTIONS.md`](DESIGN_CONVENTIONS.md) before every frontend change.
 
 **Every UI change must fit the overall concept and be verified with screenshots** — both are required, not optional:
