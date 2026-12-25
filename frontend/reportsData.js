@@ -437,6 +437,20 @@ function _colorWithAlpha(color, alpha) {
   return c;
 }
 
+// Rows of the forecast's category table: the average scaled to the selected
+// period next to what was spent in it. A category that is new in this period
+// has no average yet but is part of the projected total, so it gets a row too.
+function _forecastRows(histByCat, curByCat, scale) {
+  const ids = new Set([...Object.keys(histByCat), ...Object.keys(curByCat)]);
+  return [...ids]
+    .map((id) => ({
+      catId: parseInt(id, 10),
+      avg: (histByCat[id] || 0) * scale,
+      current: curByCat[id] || 0,
+    }))
+    .sort((a, b) => b.avg - a.avg || b.current - a.current);
+}
+
 // Node/Vitest only — the browser classic-script load skips this.
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
@@ -462,5 +476,6 @@ if (typeof module !== 'undefined' && module.exports) {
     _monthlyInOut,
     _sortDetailTxs,
     _colorWithAlpha,
+    _forecastRows,
   };
 }

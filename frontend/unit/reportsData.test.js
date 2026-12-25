@@ -18,7 +18,23 @@ const {
   _monthlyInOut,
   _sortDetailTxs,
   _colorWithAlpha,
+  _forecastRows,
 } = reportsData;
+
+describe('_forecastRows', () => {
+  it('scales the history to the period and sorts by average', () => {
+    expect(_forecastRows({ 1: 100, 2: 300 }, { 1: 20 }, 0.5)).toEqual([
+      { catId: 2, avg: 150, current: 0 },
+      { catId: 1, avg: 50, current: 20 },
+    ]);
+  });
+
+  it('keeps categories without history, largest current amount first', () => {
+    const rows = _forecastRows({ 1: 100 }, { 1: 20, 7: 5, 8: 50 }, 1);
+    expect(rows.map((r) => r.catId)).toEqual([1, 8, 7]);
+    expect(rows[1]).toEqual({ catId: 8, avg: 0, current: 50 });
+  });
+});
 
 describe('_cumulativeByDay', () => {
   const txs = [

@@ -1723,13 +1723,7 @@ async function renderReportForecast(body, rangeTxs) {
   for (const t of rangeOut) {
     curByCat[t.category_id] = (curByCat[t.category_id] || 0) + t.amount;
   }
-  const rows = Object.entries(histByCat)
-    .map(([id, sum]) => ({
-      catId: parseInt(id, 10),
-      avg: (sum / histDays) * daysTotal,
-      current: curByCat[id] || 0,
-    }))
-    .sort((a, b) => b.avg - a.avg);
+  const rows = _forecastRows(histByCat, curByCat, daysTotal / histDays);
 
   const statusFor = (cur, avg) => {
     if (avg <= 0 || daysPassed === 0) return { label: '', cls: '' };

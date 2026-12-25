@@ -68,3 +68,17 @@ describe('fonts', () => {
     expect(urls.filter((u) => !sw.includes(`'${u}'`))).toEqual([]);
   });
 });
+
+describe('form labels', () => {
+  it('ties every label to an existing control', () => {
+    // Without for= (or a wrapped control) a tap on the label does nothing and
+    // screen readers announce the field without a name.
+    const orphans = [...html.matchAll(/<label\b([^>]*)>([\s\S]*?)<\/label>/g)]
+      .filter(([, attrs, inner]) => {
+        const target = attrs.match(/\sfor="([^"]+)"/)?.[1];
+        return target ? !html.includes(`id="${target}"`) : !/<(input|select)\b/.test(inner);
+      })
+      .map(([label]) => label);
+    expect(orphans).toEqual([]);
+  });
+});
