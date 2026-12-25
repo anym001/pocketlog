@@ -6,7 +6,7 @@ name: Build dev image
 # validate a change in a real deployment BEFORE promoting it to main/prod.
 #
 # `:dev` is for the maintainer only — production pins an immutable `:vX.Y.Z`
-# tag (see build.yml + README). A unique APP_VERSION per commit busts the
+# tag (see build.yml + docs/installation.md). A unique APP_VERSION per commit busts the
 # service-worker cache so the staging PWA always serves the fresh build.
 
 on:

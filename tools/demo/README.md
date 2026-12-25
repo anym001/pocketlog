@@ -1,7 +1,7 @@
 # Demo data & README screenshots
 
 Tooling to populate a **throwaway** PocketLog instance with a curated demo
-dataset and capture the screenshots used in the top-level `README.md`. Both
+dataset and capture the screenshots used in the top-level `README.md` and `docs/features.md`. Both
 drive the public API only — no database access — so they work against any
 reachable instance and never create states the app itself wouldn't.
 
