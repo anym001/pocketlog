@@ -914,8 +914,12 @@
       .cat-view-name {
         flex: 1;
         /* A long name wraps at 320 px instead of pushing the ledger button
-           out of the card. */
+           out of the card, and ends in "…" after three lines. */
         min-width: 0;
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 3;
+        overflow: hidden;
         hyphens: auto;
         overflow-wrap: anywhere;
         font-size: var(--fs-callout);
