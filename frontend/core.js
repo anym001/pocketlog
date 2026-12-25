@@ -742,6 +742,18 @@ const fmtCurrency = (n) =>
   new Intl.NumberFormat(_locale(), { style: 'currency', currency: _currencyCode() })
     .format(n)
     .replace('-', '\u2212');
+// Chart axis label (Chart.js tick callback): decimals only when a tick needs
+// them, so a scale in thousands doesn't carry ",00" on every line.
+const fmtAxisCurrency = (value, index, ticks) => {
+  if (!ticks.every((t) => Number.isInteger(t.value))) return fmtCurrency(value);
+  return new Intl.NumberFormat(_locale(), {
+    style: 'currency',
+    currency: _currencyCode(),
+    maximumFractionDigits: 0,
+  })
+    .format(value)
+    .replace('-', '\u2212');
+};
 // Display date in one of the app's two styles ('day' for list day headers,
 // 'medium' everywhere else — see _fmtDate in utils.js). Accepts a date-only
 // ISO string (read as a local date) or a Date.

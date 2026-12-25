@@ -47,7 +47,7 @@ Datei selbst legt nur die Funde an — keine eigenmächtigen Fixes im Code. Ansc
 
 - [ ] Ausschließlich **DM Serif Display** + **DM Sans** – kein Inter, Roboto, Arial, System-Stack
 - [ ] Kein `text-transform: uppercase` in Labels
-- [ ] `font-variant-numeric: tabular-nums` auf Betragsspalten/-zellen
+- [ ] Beträge in Spalten über `var(--font-amount)` / `var(--font-table)` – `tabular-nums` wirkt bei den Schriften nicht
 - [ ] Kein `px` für Schriftgrößen – `rem` oder `var(--fs-*)` verwenden
 - [ ] `line-height: 1.25` für DM Serif Display, `1.4` für DM Sans Body
 
@@ -62,7 +62,7 @@ Datei selbst legt nur die Funde an — keine eigenmächtigen Fixes im Code. Ansc
 
 ## 5 · Liquid Glass & Materialien
 
-- [ ] Liquid Glass nur auf: Bottom-Bar, Modal-Header, Floating-Elemente – nicht auf Cards in der Liste
+- [ ] Glas nur auf Header, Bottom-Bar, Toast und Scrims – Modals, Drawer und Cards sind deckend, ohne Schatten/Verläufe auf Cards und Buttons
 - [ ] CSS-Rezept korrekt: `backdrop-filter: blur(20px) saturate(140%)`, Border `color-mix(in oklab, var(--text) 8%, transparent)`, Radius `22px`
 - [ ] Max. 3 Layer: Canvas → Card → Material-Overlay – keine gestapelten Blur-Effekte
 - [ ] `@supports not (backdrop-filter: blur(1px))` Fallback vorhanden

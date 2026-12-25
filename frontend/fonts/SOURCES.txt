@@ -30,6 +30,18 @@ DM Serif Display (regular, weight 400)
 - Google Fonts:  https://fonts.google.com/specimen/DM+Serif+Display
 - Subset:        latin + latin-ext, same rationale as above.
 
+Tabular figures (derived, digits 0-9 only)
+------------------------------------------
+- Files:         dm-serif-display-tabular.woff2, dm-sans-tabular.woff2 (wght 400)
+- Built from:    dm-serif-display-latin.woff2 / dm-sans-latin.woff2 above, by
+                 tools/fonts/build_tabular_figures.py (re-run it after replacing
+                 either source file).
+- Why:           neither family has a `tnum` feature, so amounts in a column
+                 did not line up. The outlines are unchanged; every digit is
+                 centred on one common advance width.
+- License:       modified versions under the same OFL 1.1; neither family
+                 declares a Reserved Font Name.
+
 
 SHA256 manifest (verifiable with `sha256sum -c`)
 ------------------------------------------------
@@ -38,3 +50,5 @@ SHA256 manifest (verifiable with `sha256sum -c`)
 468d56b6b25b05b70190b6c233d773f6f1770e8579827ce022a57f03fa8002fb  dm-sans-latin.woff2
 dfea1d6549e78df6e55d942c1d1eba5e2f809496205bc0b3a9d684f268b60011  dm-serif-display-latin-ext.woff2
 f273cf2c9ce9bc7d6b0f4fcb8aee72f8cf5a249991308b6a144217e0760c5d3f  dm-serif-display-latin.woff2
+278c81fece9f270e8b80da81f45b936d855c0c16186e5d8ec29b865c783def52  dm-sans-tabular.woff2
+1c7b7442b99024bef085e07969f3d99e6849719203e78681647686f8d521c92c  dm-serif-display-tabular.woff2

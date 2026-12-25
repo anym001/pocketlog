@@ -14,7 +14,9 @@ i18n; code and comments are English (see "Language" convention in [`CLAUDE.md`](
   "Verifying UI Changes" below).
 - **Clarity:** function before decoration, no visual noise.
 - **Restraint:** the UI frames the data — transactions and amounts in the foreground.
-- **Depth:** hierarchy through layers and shadows, not skeuomorphism.
+- **Depth:** hierarchy through surfaces and spacing. Cards are flat (canvas
+  colour plus hairline); only what floats above the page casts a shadow. No
+  gradients, glows, bevels or inset highlights.
 - **Mobile-first:** max-width `430px`, single-column, touch targets ≥ 44×44 px.
 - **Content first:** DM Serif Display dominant for amounts, DM Sans recedes.
 - **Platform look on iOS:** `standalone` mode, `theme-color` = `--bg-grouped`, `apple-touch-icon` set.
@@ -57,10 +59,21 @@ Reference: [HIG: Layout](https://developer.apple.com/design/human-interface-guid
 - **Touch targets:** minimum `44 × 44 px` for all interactive surfaces, even
   when the visual icon is smaller — enlarge via `padding`, not by setting
   `width/height` on transparent hit boxes.
+- **User-entered names can be long and unbroken.** The flexible text column gets
+  `min-width: 0` plus `hyphens: auto` and `overflow-wrap: anywhere` (cards,
+  settings lists, report rows) or an ellipsis (ledger rows, tag chips), so the
+  amount and the controls beside it always stay in the card.
+- **Labels:** every `<label>` names its control with `for`; a heading for a group
+  of buttons is a `.form-label` referenced by `aria-labelledby`
+  (`unit/assets.test.js` checks the labels).
 - **Grouping:** bundle related elements in a card with `border-radius` and
   consistent padding. At least `16px` gap between card groups.
 - **Hierarchy through size & weight, not colour.** Primary action visually
   prominent, secondary in `--text2`, tertiary in `--text3`.
+- **List card:** rows of one group share one card (`.list-card`) with hairlines
+  between them, indented to the text: a day in the ledger, all categories in the
+  category view. No separate bordered card per row. Separate cards stay for
+  items with their own content block (goals, budgets, recurring rules).
 - **Reading width:** body text (descriptions, hints) no wider than `60ch`.
 - **Scroll behaviour:** vertical scrolling only; avoid horizontal scrolling
   (except intentionally for charts / tag rows). `overscroll-behavior-y: contain`
@@ -263,12 +276,15 @@ Reference: [HIG: Color](https://developer.apple.com/design/human-interface-guide
   | `--bg-canvas` | `#FFFFFF` | `#221e19` | Card/surface colour (sits lighter on `--bg-grouped`) |
   | `--accent` | `#D97757` (clay) | `#E8926E` | Expenses, primary action |
   | `--green` | `#788C5D` (olive) | `#9AB07A` | Income, success |
-  | `--accent-text` / `--green-text` | `#A85232` / `#5E7046` | = `--accent` / `--green` | The same hues as **text** (amounts, links, action rows): ≥ 4.5 : 1 on both backgrounds. `--accent` / `--green` stay the fills (bars, lines, icons, buttons). `-2` variants are the lighter gradient stop of the KPI amounts. |
+  | `--accent-text` / `--green-text` | `#A85232` / `#5E7046` | = `--accent` / `--green` | The same hues as **text** (amounts, links, action rows): ≥ 4.5 : 1 on both backgrounds. `--accent` / `--green` stay the fills (bars, lines, icons, buttons). |
   | `--red` | `#C0392B` | `#F56A74` | Destructive actions and their text |
-  | `--red-fill` / `--red-2` | `#C0392B` / `#EC6B5B` | unchanged | Red behind white text (swipe-to-delete gradient) |
+  | `--red-fill` | `#C0392B` | unchanged | Red behind white text (swipe-to-delete) |
   | `--text` | `#141413` (slate) | `#F0EEE6` | Primary text |
   | `--text2` | `#3D3D3A` | `#B0ADA6` | Secondary text |
-  | `--text3` | `#87867F` | `#87867F` | Tertiary text, hints |
+  | `--text3` | `#6B6A64` | `#87867F` | Tertiary text, hints |
+  | `--accent-fill` / `--green-fill` | = `-text` variants | = `--accent` / `--green` | Flat fill behind a text label (primary button, active type toggle, selected month) |
+  | `--on-fill` | `#FFFFFF` | `#141413` | Label on those fills: ≥ 4.5 : 1 in both themes |
+  | `--segment-active` | = `--bg-canvas` | canvas + 20 % text | Selected segment of a segmented control |
 
 - **Contrast:** minimum WCAG AA — `4.5 : 1` for body text, `3 : 1` for
   large text (≥ 18 pt regular or ≥ 14 pt bold) and for graphical elements.
@@ -293,6 +309,9 @@ Reference: [HIG: Color](https://developer.apple.com/design/human-interface-guide
   cards/surfaces `--bg-canvas`, text `--text` — so light/dark look consistent.
 - **Use accent colour sparingly:** at most one primary action per screen
   in `--accent` fill; all further actions as outline or plain.
+- **Second action in the same view:** `.submit-btn.is-secondary` (outline, label
+  in `--accent-text`), e.g. "Nächste Buchung überspringen" above "Speichern".
+  Destructive actions use `.btn-destructive` (outline in `--red`).
 
 ## Typography
 
@@ -305,8 +324,8 @@ Reference: [HIG: Color](https://developer.apple.com/design/human-interface-guide
   | Token      | CSS variable      | Usage                                | Size |
   |---|---|---|---|
   | `display`  | `--fs-display`    | Balance display                      | `2.25rem` (36 px), DM Serif Display |
-  | `title`    | `--fs-title`      | Modal title                          | `1.5rem` (24 px), DM Serif Display |
-  | `title-sm` | `--fs-title-sm`   | View title (DM Serif Display); compact title, stat number (DM Sans 600) | `1.25rem` (20 px) |
+  | `title`    | `--fs-title`      | View and modal title                 | `1.5rem` (24 px), DM Serif Display |
+  | `title-sm` | `--fs-title-sm`   | Compact title, stat number (DM Sans 600) | `1.25rem` (20 px) |
   | `headline` | `--fs-headline`   | Card heading                         | `1.125rem` (18 px), DM Sans 600 |
   | `body`     | `--fs-body`       | Body text, form inputs               | `1rem` (16 px), DM Sans 400 |
   | `callout`  | `--fs-callout`    | Secondary buttons, labels            | `0.9375rem` (15 px), DM Sans 500 |
@@ -381,8 +400,18 @@ Reference: [HIG: Color](https://developer.apple.com/design/human-interface-guide
   such as the detail's average) — spending is what a household ledger is
   about. Four cards sit in a 2 × 2 grid on phones (`.report-kpis.is-quad`),
   in one row from 768 px.
-- **Numeric tables:** `font-variant-numeric: tabular-nums` for columns with
-  amounts, so digits align vertically.
+- **DM Serif Display is weight 400 only.** Every heading in it sets
+  `font-weight: 400`; otherwise the browser smears a fake bold. Its `+` and
+  `−` are hairlines, so `--font-display` takes both signs from DM Sans.
+- **Amounts in a column:** neither family has tabular figures, so
+  `font-variant-numeric: tabular-nums` does nothing here. Use the font stacks
+  with derived equal-width digits instead: `--font-amount` for row-end amounts
+  (DM Serif Display), `--font-table` for table cells and counts (DM Sans, weight
+  400). Standalone amounts (KPI cards, donut centre) keep `--font-display`.
+- **Form controls** inherit the font through one global rule (`button, input,
+  select, textarea`), so none falls back to the browser's face.
+- **Chart axes:** `fmtAxisCurrency`, which drops the decimals when every tick is
+  a whole amount.
 - **Dynamic type (web equivalent):** no fixed `px` values for text — use `rem`
   or `em` so system zoom and browser font-size settings work correctly.
 - **No ALL-CAPS labels.** When emphasis is needed: weight or colour.
@@ -391,32 +420,30 @@ Reference: [HIG: Color](https://developer.apple.com/design/human-interface-guide
 
 Reference: [HIG: Materials](https://developer.apple.com/design/human-interface-guidelines/materials).
 
-PocketLog combines **Apple Inset-Grouped** (flat grey canvas `--bg-grouped`,
-white cards `--bg-canvas`) with **Liquid Glass** (iOS 26) for the chrome layer
-and all overlay panels. Three tiers organise their use:
+PocketLog is **Apple Inset-Grouped**: a flat grey canvas (`--bg-grouped`) with
+white cards (`--bg-canvas`). Blur is reserved for chrome that content scrolls
+under and for the scrims behind overlays:
 
-| Tier | Elements | Token | Blur |
-|------|----------|-------|------|
-| 0 – Scrims | `.drawer-overlay`, `.modal-overlay` | `--overlay-bg`, `--blur-overlay` / `--blur-dim` | light |
-| 1 – Panels | `.modal`, `.drawer`, `.drawer-head`, `.drawer-sub-head` | `--glass-modal` (88 %), `--glass-drawer` (85 %) | `blur(40px) saturate(180%)` |
-| 2 – Cards | `.drawer-nav`, `.search-wrap`, `.fab`, `.header`, `.toast` | `--glass-card` (90 %), `--glass-thin`, `--glass-header`, `--glass-chrome` | `blur(20px)` – `blur(40px)` |
+| Elements | Token |
+|----------|-------|
+| `.header` (sticky) | `--glass-header` + `--blur-regular` |
+| `.search-wrap`, `.fab`, selection bar (bottom bar) | `--glass-thin` + `--blur-regular`, `--shadow-floating-strip` |
+| `.toast` | `--glass-chrome` + `--blur-thick` |
+| `.drawer-overlay`, `.modal-overlay` (scrims) | `--overlay-bg`, `--blur-overlay` / `--blur-dim` |
 
-- **Current glass elements (complete list):**
-  - `.header` — frosted sticky header (`--glass-header` + `--blur-regular`)
-  - `.search-wrap` + `.fab` — floating-strip bottom bar (`--glass-thin` + `--blur-regular`) + specular highlight (`--shadow-floating-strip`)
-  - `.drawer-overlay` — light backdrop scrim behind the drawer (`--blur-overlay`)
-  - `.modal-overlay` — backdrop scrim behind the modal (`--blur-dim`)
-  - `.modal` — sheet / card modal (`--glass-modal` + `blur(40px) saturate(180%)`)
-  - `.drawer` — sidebar panel (`--glass-drawer` + `blur(40px) saturate(180%)`)
-  - `.drawer-head`, `.drawer-sub-head` — sticky header inside the drawer (`--glass-modal` + `blur(20px) saturate(150%)`)
-  - `.drawer-nav` — card lists inside the drawer (`--glass-card` + `blur(20px)`)
-  - `.toast` — ephemeral floating notification (`--glass-chrome` + `--blur-thick`)
+- **Panels are opaque:** modal, drawer, their sticky heads and the month picker
+  are `--bg-grouped`, nav cards `--bg-canvas`. A translucent panel over the dark
+  scrim turned a dirty grey.
+- **Shadows:** `--shadow-floating` / `--shadow-elevated` for overlays,
+  `--shadow-floating-strip` for the bottom bar, `--shadow-thumb` for a part that
+  moves on a track (selected segment, switch). Cards and buttons have none.
 - **When NOT to use:**
   - Simple list rows (transactions, reports), form inputs, settings rows — always `--bg-canvas` or `--bg-grouped`, no `backdrop-filter`.
-  - New elements get **no** glass by default — only true floating overlays or chrome panels of the three tiers above.
-- **Layering:** max. 3 levels — canvas → drawer/modal panel (tier 1) → nav card (tier 2). Do not nest tier-2 elements inside tier-1 elements that themselves use tier 2.
-- **Tokens:** `--glass-modal`, `--glass-drawer`, `--glass-card` are `color-mix()` expressions over `--bg-grouped` / `--bg-canvas` and adapt to dark mode automatically. `--glass-thin`, `--glass-header`, `--glass-chrome` remain their own rgba values.
-- **Fallback:** maintain both blocks in `styles.css` — `@supports not (backdrop-filter: blur(1px))` and `@media (prefers-reduced-transparency: reduce)`. There, `--glass-modal`, `--glass-drawer`, `--glass-card` are overridden with opaque equivalents (`--bg-grouped` / `--bg-canvas`).
+  - New elements get **no** glass by default — only the chrome listed above.
+- **Tokens and fallback:** `--glass-thin`, `--glass-header`, `--glass-chrome`.
+  Maintain both blocks in `styles.css`, `@supports not (backdrop-filter:
+  blur(1px))` and `@media (prefers-reduced-transparency: reduce)`, which set
+  them to (nearly) opaque values.
 - **Performance:** `backdrop-filter` only on static surfaces — never on scrolling lists or animated elements with many DOM neighbours.
 - **Reduced transparency:** `@media (prefers-reduced-transparency: reduce)` → reset all glass tokens to opaque surfaces (already in the fallback block).
 
@@ -465,13 +492,12 @@ Two icon systems, strictly separated:
 - **A category looks the same everywhere:** tinted tile (`--cat-color` at
   13 %, glyph in `--cat-color`, `--text` in dark mode) in the ledger, the
   category view, choosers and the settings list (`.drawer-nav-icon-wrap.cat-tile`).
-  Solid tiles with a white glyph are reserved for navigation chrome.
-- **Drawer navigation tiles:** one glyph per destination (no duplicates), tile
-  colour by group — record (Categories, Transactions) `--accent`, plan (Goals,
-  Budgets, Recurring) `--green`, analyse (Reports) `--blue`, Settings `--text3`.
-  The label is also the view's large title. The two ledger views are named
-  "Buchungsübersicht" / "Kategorienübersicht" so they never collide with the
-  "Kategorien" / "Tags" entries one level down in Settings.
+  A coloured tile always means "category".
+- **Drawer navigation icons:** one glyph per destination (no duplicates), plain
+  in `--text2` without a tile; the active entry takes `--accent-text`. The label
+  is also the view's large title. The two ledger views are named
+  "Buchungsübersicht" / "Kategorienübersicht" so they never collide with the "Kategorien" / "Tags" entries
+  one level down in Settings.
 - **Semantics:** icon without label only when universally understood (plus = new, bin = delete).
 - **Accessibility:** `aria-label` with purpose, not appearance.
 - **Stroke style:** outline only — no mixing.
@@ -505,7 +531,7 @@ bottom bar** (primary actions). A single-page PWA needs nothing more.
   material identical.
 - **View scaffold (every main view):**
   - **Large title** below the top bar: `#viewTitle` (`.view-title`, DM Serif
-    Display, `--fs-title-sm`), set by `showPanel()` from `PANELS[id].titleKey`
+    Display, `--fs-title`), set by `showPanel()` from `PANELS[id].titleKey`
     (`core.js`). Reports render the same look in their own `.report-head`.
   - **One create action, always the FAB** at the same bottom-right spot. Its
     target and `aria-label` come from `PANELS[id].fab` (default: new
