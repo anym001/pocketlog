@@ -1217,6 +1217,7 @@ function openCatModal(id, opts = {}) {
   document.body.style.overflow = 'hidden';
   focusOnOpen(document.getElementById('catModalOverlay'), 'catEditName', 200);
   trapFocusIn(document.querySelector('#catModalOverlay .modal'), 'cat');
+  guardForm('cat', 'catModalOverlay', () => [appState.catEdit.icon, appState.catEdit.color]);
 }
 
 function renderCatIconPreview() {
@@ -1272,7 +1273,9 @@ function _handBackNewCategory(ctx, name) {
   remeasureCatChooser(ctx);
 }
 
-function closeCatModal() {
+async function closeCatModal({ force = false } = {}) {
+  if (!force && formIsDirty('cat') && !(await confirmDiscard())) return;
+  releaseFormGuard('cat');
   appState.catEdit.returnTo = null;
   document.getElementById('catModalOverlay').classList.remove('open');
   document.body.style.overflow = '';
@@ -1350,7 +1353,7 @@ async function saveCategoryEdit() {
       : await api('POST', '/categories', fields);
     // closeCatModal clears the hand-back target, so read it first.
     const returnTo = appState.catEdit.returnTo;
-    closeCatModal();
+    await closeCatModal({ force: true });
     if (
       _handleQueuedWrite(result, () => {
         _applyCatLocally(editId ? 'PUT' : 'POST', editId, fields);
@@ -1366,7 +1369,7 @@ async function saveCategoryEdit() {
     if (e.message && e.message.includes('409')) {
       toast(tr('categories.exists'), 'error');
     } else {
-      toast(tr('tx.saveFailed') + e.message, 'error');
+      toastWriteError(e, 'categories.saveFailed');
     }
   }
 }
@@ -1400,7 +1403,7 @@ async function deleteCategoryEdit() {
   const editId = appState.catEdit.id;
   try {
     const result = await api('DELETE', `/categories/${editId}`);
-    closeCatModal();
+    await closeCatModal({ force: true });
     if (_handleQueuedWrite(result, () => _applyCatLocally('DELETE', editId))) return;
     await loadCategories();
     renderCategories();
@@ -1418,7 +1421,7 @@ async function deleteCategoryEdit() {
         toast(tr('categories.deleteInUse'), 'error');
       }
     } else {
-      toast(tr('tx.deleteFailed') + e.message, 'error');
+      toastWriteError(e, 'categories.deleteFailed');
     }
   }
 }

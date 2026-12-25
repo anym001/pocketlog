@@ -56,7 +56,7 @@ test('opening a modal claims focus, but never takes it back from the user', asyn
   await page.waitForTimeout(400);
   await expect(page.locator('#recEditAmount')).toHaveValue('9,99');
   await expect(page.locator('#recEditName')).toHaveValue('');
-  await page.evaluate(() => window.closeRecurringModal());
+  await page.evaluate(() => window.closeRecurringModal({ force: true }));
 
   // --- A modal closed again inside the delay must not pull focus back in ---
   await page.evaluate(() => {

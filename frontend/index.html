@@ -1713,7 +1713,7 @@
           <div class="form-group">
             <label for="recEditStartDate" data-i18n="recurring.startDate">Startdatum</label>
             <input type="date" id="recEditStartDate" data-action-change="_refreshRecurringPreview" />
-            <p class="form-hint" id="recEditStatusHint" hidden></p>
+            <p class="form-hint" id="recEditStatusHint" role="status" hidden></p>
           </div>
           <div class="form-group">
             <span class="form-label" data-i18n="recurring.validity">Gültigkeit</span>
@@ -1729,7 +1729,7 @@
           </div>
           <div class="form-group" id="recEditMaxGroup" hidden>
             <label for="recEditMaxOccurrences" data-i18n="recurring.maxOccurrences">Maximale Anzahl</label>
-            <input type="number" id="recEditMaxOccurrences" min="1" max="10000" />
+            <input type="number" id="recEditMaxOccurrences" min="1" max="10000" data-action-input="_refreshRecurringPreview" />
           </div>
           <div class="form-group">
             <label id="recTagSearchLabel" for="recTagSearch" data-i18n="tx.tags">Tags</label>

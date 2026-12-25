@@ -569,6 +569,24 @@ bottom bar** (primary actions). A single-page PWA needs nothing more.
 - **Content scrolls under the bar.** Do not hide/show the bar on scroll
   — it disorients more than it saves space.
 
+## Forms: Unsaved Changes & Failed Writes
+
+- **Closing an edited form asks first.** The ✕, the backdrop and Esc all run
+  the editor's one close function, which asks "Discard your changes?" when
+  the form differs from how it opened. Untouched (or restored) forms close
+  without a question. Applies to every editor for the user's own records:
+  booking, goal, budget, recurring rule, category, tag. Pattern and code
+  shape: `guardForm` in `core.js` (`openModalShell` calls it). Callers that
+  close after persisting pass `force: true`.
+- **A refused write says what failed and what helps** — "Goal could not be
+  saved. Try again later." Always through `toastWriteError(e, key)`; never
+  append `e.message`. Known causes (duplicate name, category taken) keep
+  their own message. Every editor names its own object: no "booking could
+  not be saved" for a goal.
+- **A write queued offline is confirmed** by `_handleQueuedWrite`: the change
+  shows in the list, a toast says it is saved offline, the sync dot turns
+  grey.
+
 ## Search Fields
 
 Reference: [HIG: Search Fields](https://developer.apple.com/design/human-interface-guidelines/search-fields).
@@ -624,6 +642,9 @@ Required — no exceptions "because PWA":
   (`:focus-visible`). Never `outline: none` without a replacement.
 - **Keyboard operability:** tab order follows reading order, all
   actions reachable by keyboard, modals trap focus and restore it on close.
+  What is moved off screen (drawer panels, collapsed sidebar) is `inert` —
+  opacity and transform alone leave it in the tab order. Panels change state
+  only through `_setPanelState` (`core.js`).
 - **Dynamic type / zoom:** layout must not break up to `200 %` browser zoom.
   No fixed `px` heights that clip text.
 - **Contrast:** `4.5 : 1` text, `3 : 1` graphics — in both light *and*
@@ -639,7 +660,8 @@ Required — no exceptions "because PWA":
   cannot reference the inline sprite, so these four stay data URIs).
   The pending-writes badge beside it is the dot's height and wears the
   dot's state colour (accent saving/syncing, grey offline, red failed), so
-  the pair never shows two statuses; digits white in light mode on the
+  the pair never shows two statuses. ✓ means "everything is on the server":
+  without a connection, or while writes wait, the dot is offline; digits white in light mode on the
   darker text variants, dark in dark mode — the same rule as the glyph.
 - **Charts with both directions:** expenses are solid, income is dashed
   (`borderDash`); in bar charts expenses are filled, income outlined.

@@ -21,7 +21,13 @@
     "usageNone": "Nicht verwendet",
     "usageOne": "Einmal verwendet",
     "usageMany": "{n}-mal verwendet",
-    "notConnectedYet": "Noch keine Verbindung zum Server – bitte gleich erneut versuchen."
+    "notConnectedYet": "Noch keine Verbindung zum Server – bitte gleich erneut versuchen.",
+    "discardTitle": "Eingaben verwerfen?",
+    "discardMessage": "Deine Eingaben gehen verloren.",
+    "discardConfirm": "Verwerfen",
+    "keepEditing": "Weiter bearbeiten",
+    "tryLater": "Versuch es später noch einmal.",
+    "checkConnection": "Prüf die Verbindung und versuch es noch einmal."
   },
   "menu": {
     "title": "Menü",
@@ -161,7 +167,9 @@
     "emptyViewHint": "Erstelle Kategorien in den Einstellungen.",
     "editAria": "Kategorie „{name}“ bearbeiten",
     "addTxAria": "Buchung in „{name}“ anlegen",
-    "viewTxAria": "Buchungen in „{name}“ ansehen"
+    "viewTxAria": "Buchungen in „{name}“ ansehen",
+    "saveFailed": "Kategorie konnte nicht gespeichert werden.",
+    "deleteFailed": "Kategorie konnte nicht gelöscht werden."
   },
   "goals": {
     "create": "Ziel erstellen",
@@ -194,7 +202,9 @@
     "saveTargetTooLow": "Der Zielbetrag muss größer als der Startbetrag sein.",
     "debtTargetInvalid": "Die Anfangsschuld muss größer als das Restziel sein.",
     "deleteConfirm": "Ziel wirklich löschen?",
-    "editAria": "Ziel {name} bearbeiten"
+    "editAria": "Ziel {name} bearbeiten",
+    "saveFailed": "Ziel konnte nicht gespeichert werden.",
+    "deleteFailed": "Ziel konnte nicht gelöscht werden."
   },
   "budget": {
     "create": "Budget erstellen",
@@ -216,7 +226,9 @@
     "categoryTaken": "Diese Kategorie hat bereits ein Budget.",
     "invalidAmount": "Gib ein gültiges Limit größer als null ein.",
     "deleteConfirm": "Budget wirklich löschen?",
-    "editAria": "Budget {name} bearbeiten"
+    "editAria": "Budget {name} bearbeiten",
+    "saveFailed": "Budget konnte nicht gespeichert werden.",
+    "deleteFailed": "Budget konnte nicht gelöscht werden."
   },
   "recurring": {
     "create": "Regel erstellen",
@@ -302,7 +314,11 @@
     "pausedToast": "Regel pausiert.",
     "resumedToast": "Regel fortgesetzt.",
     "toggleFailed": "Status konnte nicht geändert werden.",
-    "pausedHint": "Diese Wiederholung ist pausiert."
+    "pausedHint": "Diese Wiederholung ist pausiert.",
+    "deleteFailed": "Regel konnte nicht gelöscht werden.",
+    "ended": "Beendet",
+    "booksNowOne": "Beim Speichern wird eine Buchung angelegt.",
+    "booksNow": "Beim Speichern werden {count} Buchungen angelegt."
   },
   "tags": {
     "title": "Tags",
@@ -322,7 +338,9 @@
     "limitReached": "Höchstens {max} Tags pro Buchung.",
     "moreResults": "… und {n} weitere",
     "addSuggestionAria": "Tag „{name}“ hinzufügen",
-    "removeAria": "Tag „{name}“ entfernen"
+    "removeAria": "Tag „{name}“ entfernen",
+    "saveFailed": "Tag konnte nicht gespeichert werden.",
+    "deleteFailed": "Tag konnte nicht gelöscht werden."
   },
   "selection": {
     "toolbar": "Mehrfachauswahl",
@@ -343,7 +361,7 @@
     "deleteConfirm": "{n} Buchungen löschen?",
     "noTagsToRemove": "Die markierten Buchungen haben keine Tags.",
     "queuedOffline": "Änderung wird synchronisiert, sobald du wieder online bist.",
-    "failed": "Sammeländerung fehlgeschlagen. ",
+    "failed": "Sammeländerung fehlgeschlagen.",
     "applied": {
       "set_category": "{n} Buchungen aktualisiert",
       "add_tags": "{n} Buchungen aktualisiert",
@@ -376,15 +394,9 @@
     "errCategory": "Wähle eine Kategorie.",
     "saved": "Buchung gespeichert.",
     "updated": "Buchung aktualisiert.",
-    "discardTitle": "Eingaben verwerfen?",
-    "discardMessage": "Deine Eingaben in dieser Buchung gehen verloren.",
-    "discardConfirm": "Verwerfen",
-    "keepEditing": "Weiter bearbeiten",
     "saveFailed": "Buchung konnte nicht gespeichert werden.",
     "saveInvalid": "Prüf Betrag, Datum und Kategorie.",
-    "saveServerError": "Server nicht erreichbar. Versuch es später noch einmal.",
     "deleteFailed": "Buchung konnte nicht gelöscht werden.",
-    "deleteServerError": "Server nicht erreichbar. Versuch es später noch einmal.",
     "queuedOffline": "Offline gespeichert. Wird synchronisiert, sobald du wieder online bist.",
     "emptyMonth": "Keine Buchungen in diesem Monat.",
     "emptyMonthHint": "Tippe auf <strong>+</strong>, um eine hinzuzufügen.",
@@ -569,7 +581,7 @@
     "dataHint": "Löscht wahlweise nur die Buchungen oder alle Daten dieses Kontos. Das lässt sich nicht rückgängig machen.",
     "cacheConfirmTitle": "Cache wirklich leeren?",
     "cacheCleared": "Cache geleert.",
-    "cacheFailed": "Cache konnte nicht geleert werden: ",
+    "cacheFailed": "Cache konnte nicht geleert werden.",
     "cacheUnsynced": "Möglicherweise nicht synchronisierte Änderungen gehen dabei verloren.",
     "cacheUnsyncedN": "{n} noch nicht synchronisierte Änderungen gehen dabei verloren.",
     "cacheRefetch": "App-Daten werden beim nächsten Laden neu geholt.",
@@ -578,7 +590,7 @@
     "resetAllIncludes": "„Alle Daten löschen“ entfernt Buchungen, Kategorien, Tags, Ziele, Budgets und wiederkehrende Buchungen.",
     "deleteAll": "Alle Daten löschen",
     "deleteTxOnly": "Nur Buchungen löschen",
-    "deleteFailed": "Löschen fehlgeschlagen: ",
+    "deleteFailed": "Löschen fehlgeschlagen.",
     "allDeleted": "Alle Daten gelöscht.",
     "txDeleted": "Alle Buchungen gelöscht."
   },
@@ -637,7 +649,6 @@
   "sync": {
     "synced": "Gespeichert",
     "syncing": "Wird synchronisiert",
-    "saving": "Änderungen werden gespeichert",
     "label": "Synchronisieren – {status}",
     "offlineSaving": "Offline – Änderungen werden gespeichert",
     "failed": "Synchronisation fehlgeschlagen – Verbindung prüfen",

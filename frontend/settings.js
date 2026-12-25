@@ -52,9 +52,12 @@ function openTagModal(name) {
   document.body.style.overflow = 'hidden';
   focusOnOpen(document.getElementById('tagModalOverlay'), 'tagEditName', 200);
   trapFocusIn(document.querySelector('#tagModalOverlay .modal'), 'tag');
+  guardForm('tag', 'tagModalOverlay');
 }
 
-function closeTagModal() {
+async function closeTagModal({ force = false } = {}) {
+  if (!force && formIsDirty('tag') && !(await confirmDiscard())) return;
+  releaseFormGuard('tag');
   document.getElementById('tagModalOverlay').classList.remove('open');
   document.body.style.overflow = '';
   appState.tagEdit.name = null;
@@ -69,7 +72,7 @@ async function saveTagEdit() {
     return;
   }
   if (appState.tagEdit.name && newName === appState.tagEdit.name) {
-    closeTagModal();
+    await closeTagModal({ force: true });
     return;
   }
   const oldName = appState.tagEdit.name;
@@ -77,7 +80,7 @@ async function saveTagEdit() {
     const result = oldName
       ? await api('PUT', `/tags/${encodeURIComponent(oldName)}`, { new_name: newName })
       : await api('POST', '/tags', { name: newName });
-    closeTagModal();
+    await closeTagModal({ force: true });
     if (
       _handleQueuedWrite(result, () => _applyTagLocally(oldName ? 'PUT' : 'POST', oldName, newName))
     )
@@ -89,7 +92,7 @@ async function saveTagEdit() {
     if (e.message && e.message.includes('409')) {
       toast(tr('tags.exists'), 'error');
     } else {
-      toast(tr('tx.saveFailed') + e.message, 'error');
+      toastWriteError(e, 'tags.saveFailed');
     }
   }
 }
@@ -105,13 +108,13 @@ async function deleteTagEdit() {
   const oldName = appState.tagEdit.name;
   try {
     const result = await api('DELETE', `/tags/${encodeURIComponent(oldName)}`);
-    closeTagModal();
+    await closeTagModal({ force: true });
     if (_handleQueuedWrite(result, () => _applyTagLocally('DELETE', oldName))) return;
     await loadTags();
     renderTagList();
     await loadAndRender();
   } catch (e) {
-    toast(tr('tx.deleteFailed') + e.message, 'error');
+    toastWriteError(e, 'tags.deleteFailed');
   }
 }
 
@@ -605,36 +608,27 @@ async function reconcileSettingsFromServer() {
 async function updateSyncBadge() {
   const btn = document.getElementById('syncBtn');
   const dot = document.getElementById('syncDot');
-  if (appState.boot.authPending) {
-    // Instant start without a confirmed session: the screen shows the last
-    // synced state and writes are blocked — the offline look says so.
-    const pending = window.PocketLogOutbox ? await window.PocketLogOutbox.count() : 0;
+  const pending = window.PocketLogOutbox ? await window.PocketLogOutbox.count() : 0;
+  // Waiting writes mean "not on the server" whatever navigator.onLine claims
+  // (iOS reports online in airplane mode), so they alone rule out the ✓.
+  const waiting = pending > 0 || navigator.onLine === false;
+  if (appState.boot.authPending || waiting) {
     btn.classList.add('error');
     dot.classList.remove('error');
     dot.classList.add('offline');
     setSyncBadge(pending);
-    setSyncAria(tr('sync.unconfirmed'));
+    // Instant start without a confirmed session: the screen shows the last
+    // synced state and writes are blocked — say that instead.
+    setSyncAria(tr(appState.boot.authPending ? 'sync.unconfirmed' : 'sync.offlineSaving'));
     return;
   }
-  if (!window.PocketLogOutbox) {
-    btn.classList.remove('error');
-    dot.classList.remove('error', 'offline');
-    setSyncBadge(0);
-    setSyncAria(tr('sync.synced'));
-    return;
-  }
-  const pending = await window.PocketLogOutbox.count();
-  if (pending > 0) {
-    setSyncBadge(pending);
-    setSyncAria(tr('sync.saving'));
-  } else {
-    btn.classList.remove('error');
-    dot.classList.remove('error', 'offline');
-    setSyncBadge(0);
-    setSyncAria(tr('sync.synced'));
-  }
+  btn.classList.remove('error');
+  dot.classList.remove('error', 'offline');
+  setSyncBadge(0);
+  setSyncAria(tr('sync.synced'));
 }
 
+window.addEventListener('offline', () => updateSyncBadge());
 window.addEventListener('online', () => syncNow());
 
 // Desktop / Magic-Keyboard shortcuts. Cmd (macOS / iPad) and Ctrl
@@ -738,6 +732,7 @@ if ('serviceWorker' in navigator) {
         toast(msg, 'error');
       }
       refreshDomainAfterSync();
+      updateSyncBadge();
       updateFailedNotice();
     }
   });
@@ -1241,7 +1236,7 @@ async function _runReset(path, successMsg) {
     await loadAndRender();
     toast(successMsg, 'ok');
   } catch (e) {
-    toast(tr('admin.deleteFailed') + e.message, 'error');
+    toastWriteError(e, 'admin.deleteFailed');
   }
 }
 
@@ -1301,7 +1296,8 @@ async function confirmClearAppCache() {
     await loadAndRender();
     toast(tr('admin.cacheCleared'), 'ok');
   } catch (e) {
-    toast(tr('admin.cacheFailed') + e.message, 'error');
+    console.warn('cache clear failed', e);
+    toast(tr('admin.cacheFailed'), 'error');
   }
 }
 

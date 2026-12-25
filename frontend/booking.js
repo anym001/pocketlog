@@ -33,43 +33,21 @@ function openModal(tx) {
   document.body.style.overflow = 'hidden';
   focusOnOpen(document.getElementById('modalOverlay'), 'inputAmount', 300);
   document.getElementById('modalOverlay').dataset.editId = tx?.id || '';
-  // Baseline for the unsaved-changes check in closeModal.
-  appState.form.pristine = _bookingFormSnapshot();
+  guardBookingForm();
   trapFocusIn(document.querySelector('#modalOverlay .modal'), 'booking');
 }
 
-// Serialised form state, compared against the snapshot taken at open to tell
-// a discarded draft from an untouched modal.
-function _bookingFormSnapshot() {
-  return JSON.stringify({
-    amount: document.getElementById('inputAmount').value.trim(),
-    desc: document.getElementById('inputDesc').value.trim(),
-    date: document.getElementById('inputDate').value,
-    cat: appState.catChooser.transaction.selectedId,
-    type: appState.form.type,
-    tags: [...appState.form.tags].sort(),
-  });
-}
-function _bookingFormIsDirty() {
-  return appState.form.pristine != null && _bookingFormSnapshot() !== appState.form.pristine;
+function guardBookingForm() {
+  guardForm('booking', 'modalOverlay', () => [
+    appState.catChooser.transaction.selectedId,
+    appState.form.type,
+    [...appState.form.tags].sort(),
+  ]);
 }
 
-// Closing discards the draft, so an edited form asks first — the X, the
-// backdrop and Escape all land here. Internal callers that close *after*
-// persisting (save, delete, offline enqueue) pass force:true; without it they
-// would prompt about changes they just wrote.
 async function closeModal({ force = false } = {}) {
-  if (!force && _bookingFormIsDirty()) {
-    const discard = await confirmAction({
-      title: tr('tx.discardTitle'),
-      message: tr('tx.discardMessage'),
-      confirmLabel: tr('tx.discardConfirm'),
-      cancelLabel: tr('tx.keepEditing'),
-      destructive: true,
-    });
-    if (!discard) return;
-  }
-  appState.form.pristine = null;
+  if (!force && formIsDirty('booking') && !(await confirmDiscard())) return;
+  releaseFormGuard('booking');
   document.getElementById('modalOverlay').classList.remove('open');
   document.body.style.overflow = '';
   releaseFocusTrap('booking');
@@ -163,8 +141,7 @@ async function deleteCurrentTransaction() {
       updateSyncBadge();
       return;
     }
-    console.warn('delete failed', e);
-    toast(e.status >= 500 ? tr('tx.deleteServerError') : tr('tx.deleteFailed'), 'error');
+    toastWriteError(e, 'tx.deleteFailed');
   }
 }
 
@@ -271,17 +248,7 @@ async function addTransaction() {
       toast(tr('tx.queuedOffline'));
       return;
     }
-    // The raw message is `API POST /transactions → 422` — useful in the
-    // console, useless in a toast.
-    console.warn('save failed', e);
-    toast(
-      e.status === 422
-        ? tr('tx.saveInvalid')
-        : e.status >= 500
-          ? tr('tx.saveServerError')
-          : tr('tx.saveFailed'),
-      'error',
-    );
+    toastWriteError(e, e.status === 422 ? 'tx.saveInvalid' : 'tx.saveFailed');
   }
 }
 

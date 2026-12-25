@@ -34,13 +34,9 @@ const appState = {
 
   // Draft of the booking form (the in/out toggle and the tags being attached
   // to the next transaction). currentType / currentTags.
-  //
-  // `pristine` is the serialised form state at open — closeModal compares
-  // against it to ask before discarding a draft. Null while no modal is up.
   form: {
     type: 'out',
     tags: [],
-    pristine: null,
   },
 
   // Tag chooser under the booking and recurring forms: a search field over

@@ -248,10 +248,14 @@ function openGoalModal(id) {
   }
   onGoalDirectionChange();
   renderGoalColorSwatches();
-  openModalShell('goal', 'goalModalOverlay', 'goalEditName');
+  openModalShell('goal', 'goalModalOverlay', 'goalEditName', () => [
+    catChooserValue('goal'),
+    appState.goals.editingColor,
+  ]);
 }
 
-function closeGoalModal() {
+async function closeGoalModal({ force = false } = {}) {
+  if (!force && formIsDirty('goal') && !(await confirmDiscard())) return;
   appState.goals.editingId = null;
   closeModalShell('goal', 'goalModalOverlay');
 }
@@ -300,7 +304,7 @@ async function saveGoalEdit() {
     const result = editId
       ? await api('PUT', `/goals/${editId}`, payload)
       : await api('POST', '/goals', payload);
-    closeGoalModal();
+    await closeGoalModal({ force: true });
     if (
       _handleQueuedWrite(result, () => _applyGoalLocally(editId ? 'PUT' : 'POST', editId, payload))
     )
@@ -313,7 +317,7 @@ async function saveGoalEdit() {
     } else if (e.message && e.message.includes('422')) {
       toast(tr('goals.invalidAmounts'), 'error');
     } else {
-      toast(tr('tx.saveFailed') + e.message, 'error');
+      toastWriteError(e, 'goals.saveFailed');
     }
   }
 }
@@ -345,11 +349,11 @@ async function deleteGoalEdit() {
   const editId = appState.goals.editingId;
   try {
     const result = await api('DELETE', `/goals/${editId}`);
-    closeGoalModal();
+    await closeGoalModal({ force: true });
     if (_handleQueuedWrite(result, () => _applyGoalLocally('DELETE', editId))) return;
     await loadGoals();
     if (appState.nav.activePanel === 'goals') await renderGoalsView();
   } catch (e) {
-    toast(tr('tx.deleteFailed') + e.message, 'error');
+    toastWriteError(e, 'goals.deleteFailed');
   }
 }
