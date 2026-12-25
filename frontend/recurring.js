@@ -36,7 +36,7 @@ const _RECURRING_WEEKDAY_KEYS = [
 
 function _recurringSummary(rule) {
   // For interval=1 use a separate key per frequency
-  // (recurring.summary.monthlyOne = "Monatlich am Tag 15") so
+  // (recurring.summary.monthlyOne = "Monatlich am 15.") so
   // the German rendering doesn't say „Alle 1 Monate" and the
   // English doesn't say "Every 1 month(s)".
   const n = rule.interval || 1;

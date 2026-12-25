@@ -359,7 +359,7 @@
     "amount": "Amount ({symbol})",
     "date": "Date",
     "category": "Category",
-    "notes": "Notes",
+    "notes": "Description",
     "notesPlaceholder": "e.g. supermarket",
     "tags": "Tags",
     "saveExpense": "Save expense",
@@ -481,7 +481,6 @@
     "perCategory": "Per category",
     "colCategory": "Category",
     "colCurrent": "Current",
-    "colStatus": "Status",
     "basis": "Day {day} of {total} · based on last 12 months"
   },
   "importExport": {

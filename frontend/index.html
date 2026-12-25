@@ -256,7 +256,7 @@
           </div>
           <label class="auth-remember">
             <input type="checkbox" id="loginRemember" />
-            <span data-i18n="auth.rememberMe">Eingeloggt bleiben</span>
+            <span data-i18n="auth.rememberMe">Angemeldet bleiben</span>
           </label>
           <p class="auth-error" id="loginError" hidden role="alert"></p>
           <button type="submit" class="submit-btn" id="loginSubmit" data-i18n="auth.loginSubmit">Anmelden</button>
@@ -387,32 +387,32 @@
           <!-- Tile colour = group (DESIGN_CONVENTIONS.md → Icons in the UI):
                record (accent) · plan (green) · analyse (blue) · settings (neutral). -->
           <nav class="drawer-nav" style="--sep-left: calc(var(--nav-icon-size) + var(--space-12) + var(--space-16))">
-            <button class="drawer-nav-item" data-panel="categories" data-action="showPanel" data-args='["categories"]' style="--nav-icon-bg: var(--accent)">
+            <button class="drawer-nav-item" data-panel="categories" data-action="showPanel" data-args='["categories"]'>
               <span class="drawer-nav-icon-wrap" aria-hidden="true"><svg class="ui-icon"><use href="#icon-squares-four" /></svg></span>
-              <span class="drawer-nav-label" data-i18n="nav.categories">Kategorienübersicht</span>
+              <span class="drawer-nav-label" data-i18n="nav.categories">Nach Kategorie</span>
             </button>
-            <button class="drawer-nav-item" data-panel="transactions" data-action="showPanel" data-args='["transactions"]' style="--nav-icon-bg: var(--accent)">
+            <button class="drawer-nav-item" data-panel="transactions" data-action="showPanel" data-args='["transactions"]'>
               <span class="drawer-nav-icon-wrap" aria-hidden="true"><svg class="ui-icon"><use href="#icon-receipt" /></svg></span>
-              <span class="drawer-nav-label" data-i18n="nav.transactions">Buchungsübersicht</span>
+              <span class="drawer-nav-label" data-i18n="nav.transactions">Buchungen</span>
             </button>
-            <button class="drawer-nav-item" data-panel="goals" data-action="showPanel" data-args='["goals"]' style="--nav-icon-bg: var(--green)">
+            <button class="drawer-nav-item" data-panel="goals" data-action="showPanel" data-args='["goals"]'>
               <span class="drawer-nav-icon-wrap" aria-hidden="true"><svg class="ui-icon"><use href="#icon-target" /></svg></span>
               <span class="drawer-nav-label" data-i18n="nav.goals">Ziele</span>
             </button>
-            <button class="drawer-nav-item" data-panel="budgets" data-action="showPanel" data-args='["budgets"]' style="--nav-icon-bg: var(--green)">
+            <button class="drawer-nav-item" data-panel="budgets" data-action="showPanel" data-args='["budgets"]'>
               <span class="drawer-nav-icon-wrap" aria-hidden="true"><svg class="ui-icon"><use href="#icon-gauge" /></svg></span>
               <span class="drawer-nav-label" data-i18n="nav.budgets">Budgets</span>
             </button>
-            <button class="drawer-nav-item" data-panel="recurring" data-action="showPanel" data-args='["recurring"]' style="--nav-icon-bg: var(--green)">
+            <button class="drawer-nav-item" data-panel="recurring" data-action="showPanel" data-args='["recurring"]'>
               <span class="drawer-nav-icon-wrap" aria-hidden="true"><svg class="ui-icon"><use href="#icon-arrows-clockwise" /></svg></span>
               <span class="drawer-nav-label" data-i18n="nav.recurring">Wiederkehrend</span>
             </button>
-            <button class="drawer-nav-item" data-action="drawerNav" data-args='["dpReports"]' style="--nav-icon-bg: var(--blue)">
+            <button class="drawer-nav-item" data-action="drawerNav" data-args='["dpReports"]'>
               <span class="drawer-nav-icon-wrap" aria-hidden="true"><svg class="ui-icon"><use href="#icon-chart-bar" /></svg></span>
               <span class="drawer-nav-label" data-i18n="nav.reports">Auswertungen</span>
               <span class="drawer-nav-chevron" aria-hidden="true"><svg class="ui-icon"><use href="#icon-chevron-right" /></svg></span>
             </button>
-            <button class="drawer-nav-item" data-action="drawerNav" data-args='["dpSettings"]' style="--nav-icon-bg: var(--text3)">
+            <button class="drawer-nav-item" data-action="drawerNav" data-args='["dpSettings"]'>
               <span class="drawer-nav-icon-wrap" aria-hidden="true"><svg class="ui-icon"><use href="#icon-gear" /></svg></span>
               <span class="drawer-nav-label" data-i18n="nav.settings">Einstellungen</span>
               <span class="drawer-nav-chevron" aria-hidden="true"><svg class="ui-icon"><use href="#icon-chevron-right" /></svg></span>
@@ -677,8 +677,8 @@
               <label class="settings-field-label" for="selDefaultView" data-i18n="display.startView">Startansicht</label>
               <div class="select-wrap">
                 <select id="selDefaultView" class="settings-select" data-action-change="saveDefaultView" data-args='["@value"]'>
-                  <option value="transactions" data-i18n="display.startTransactions">Buchungsübersicht</option>
-                  <option value="categories" data-i18n="display.startCategories">Kategorienübersicht</option>
+                  <option value="transactions" data-i18n="display.startTransactions">Buchungen</option>
+                  <option value="categories" data-i18n="display.startCategories">Nach Kategorie</option>
                 </select>
                 <svg class="ui-icon select-chevron" aria-hidden="true"><use href="#icon-chevron-down" /></svg>
               </div>
@@ -1001,7 +1001,7 @@
          showPanel() from PANELS[id].titleKey. Reports keep their own
          .report-head (title + range subtitle) in the same spot and style. -->
     <div class="view-head" id="viewHead">
-      <h2 class="view-title" id="viewTitle" data-i18n="nav.transactions">Buchungsübersicht</h2>
+      <h2 class="view-title" id="viewTitle" data-i18n="nav.transactions">Buchungen</h2>
     </div>
 
     <!-- SUMMARY -->
@@ -1253,7 +1253,7 @@
             <p class="field-error" id="errCat" role="alert" hidden></p>
           </div>
           <div class="form-group">
-            <label data-i18n="tx.notes">Notizen</label>
+            <label data-i18n="tx.notes">Beschreibung</label>
             <input type="text" id="inputDesc" placeholder="z.B. Supermarkt" data-i18n-attr="placeholder:tx.notesPlaceholder" />
           </div>
           <div class="form-group">

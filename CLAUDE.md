@@ -61,6 +61,7 @@ backend/
     proxies.py         ← trusted reverse-proxy check (TRUSTED_PROXIES)
     logging_config.py  ← central logging setup
     cli.py             ← operator CLI (reset-admin-password, backup); launcher: `pocketlog <cmd>` (pocketlog-cli.sh)
+tools/fonts/         ← derives the equal-width digit fonts (--font-amount / --font-table)
 tests/               ← pytest suite (backend)
 ```
 

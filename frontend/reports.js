@@ -489,7 +489,7 @@ function _courseChartScales(c) {
   return {
     x: { ticks: { color: c.text, font: { size: 10 } }, grid: { color: c.grid } },
     y: {
-      ticks: { color: c.text, font: { size: 10 }, callback: (v) => fmtCurrency(v) },
+      ticks: { color: c.text, font: { size: 10 }, callback: fmtAxisCurrency },
       grid: { color: c.grid },
     },
   };
@@ -1645,7 +1645,7 @@ async function renderReportTrend(body, txs) {
           grid: { color: c.grid },
         },
         y: {
-          ticks: { color: c.text, font: { size: 10 }, callback: (v) => fmtCurrency(v) },
+          ticks: { color: c.text, font: { size: 10 }, callback: fmtAxisCurrency },
           // Emphasise the zero baseline: the net-flow line sits above it for
           // income, below it for spending, so the divider must read clearly.
           grid: { color: (ctx) => (ctx.tick.value === 0 ? c.text : c.grid) },
@@ -1772,7 +1772,7 @@ async function renderReportForecast(body, rangeTxs) {
           <div class="report-section">
             <h3 class="report-section-title">${tr('forecast.perCategory')}</h3>
             <table class="forecast-table">
-              <thead><tr><th>${tr('forecast.colCategory')}</th><th class="num">${avgColLabel}</th><th class="num">${tr('forecast.colCurrent')}</th><th class="num">${tr('forecast.colStatus')}</th></tr></thead>
+              <thead><tr><th>${tr('forecast.colCategory')}</th><th class="num">${avgColLabel}</th><th class="num">${tr('forecast.colCurrent')}</th></tr></thead>
               <tbody>
                 ${rows
                   .map((r) => {
@@ -1783,8 +1783,7 @@ async function renderReportForecast(body, rangeTxs) {
                     data-action="openDetail" data-args='["cat:${r.catId}"]'>
                     <td><span class="forecast-cat-name"><span class="forecast-cat-dot" style="background:${cat.color}"></span>${_escText(cat.name)}</span></td>
                     <td class="num">${fmtCurrency(r.avg)}</td>
-                    <td class="num">${fmtCurrency(r.current)}</td>
-                    <td class="num"><span class="forecast-status ${s.cls}">${s.label}</span></td>
+                    <td class="num">${fmtCurrency(r.current)}<span class="forecast-status ${s.cls}">${s.label}</span></td>
                   </tr>`;
                   })
                   .join('')}

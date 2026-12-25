@@ -92,6 +92,8 @@ const SHELL_OPTIONAL = [
   '/fonts/dm-sans-latin-ext.woff2',
   '/fonts/dm-serif-display-latin.woff2',
   '/fonts/dm-serif-display-latin-ext.woff2',
+  '/fonts/dm-serif-display-tabular.woff2',
+  '/fonts/dm-sans-tabular.woff2',
 ];
 
 // HTML shell + app code (styles.css, every app script from core.js to
