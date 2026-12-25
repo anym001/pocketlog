@@ -57,3 +57,14 @@ describe('versioned app assets', () => {
     expect(offenders).toEqual([]);
   });
 });
+
+describe('fonts', () => {
+  it('precaches every font the stylesheet declares', () => {
+    const css = readFileSync(join(root, 'styles.css'), 'utf8');
+    const urls = [...css.matchAll(/url\('(\/fonts\/[^']+)'\)/g)].map((m) => m[1]);
+    expect(urls.length).toBeGreaterThan(0);
+    const files = readdirSync(join(root, 'fonts')).map((f) => `/fonts/${f}`);
+    expect(urls.filter((u) => !files.includes(u))).toEqual([]);
+    expect(urls.filter((u) => !sw.includes(`'${u}'`))).toEqual([]);
+  });
+});

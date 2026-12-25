@@ -251,7 +251,7 @@ function renderTransactions(txs, el = document.getElementById('transactionList')
             ? tr('date.yesterday')
             : fmtDate(date, 'day');
       return (
-        `<div class="section-title">${label}</div>` +
+        `<div class="section-title">${label}</div><div class="list-card">` +
         list
           .map((t) => {
             const cat = getCatById(t.category_id);
@@ -304,7 +304,8 @@ function renderTransactions(txs, el = document.getElementById('transactionList')
         </div>
       </div>`;
           })
-          .join('')
+          .join('') +
+        '</div>'
       );
     })
     .join('');
@@ -357,7 +358,7 @@ function renderCategoryView() {
     }))
     .sort((a, b) => a.name.localeCompare(b.name, _locale(), { sensitivity: 'base' }));
 
-  el.innerHTML = rows
+  const rowsHtml = rows
     .map(
       (r) => `
     <div class="cat-view-row" role="button" tabindex="0"
@@ -376,6 +377,7 @@ function renderCategoryView() {
   `,
     )
     .join('');
+  el.innerHTML = `<div class="list-card">${rowsHtml}</div>`;
 }
 
 function openModalForCategory(catId) {
