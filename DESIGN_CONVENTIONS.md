@@ -485,8 +485,8 @@ Two icon systems, strictly separated:
   A coloured tile always means "category".
 - **Drawer navigation icons:** one glyph per destination (no duplicates), plain
   in `--text2` without a tile; the active entry takes `--accent-text`. The label
-  is also the view's large title. The two ledger views are named "Buchungen" /
-  "Nach Kategorie" so they never collide with the "Kategorien" / "Tags" entries
+  is also the view's large title. The two ledger views are named
+  "Buchungsübersicht" / "Kategorienübersicht" so they never collide with the "Kategorien" / "Tags" entries
   one level down in Settings.
 - **Semantics:** icon without label only when universally understood (plus = new, bin = delete).
 - **Accessibility:** `aria-label` with purpose, not appearance.
@@ -538,8 +538,8 @@ bottom bar** (primary actions). A single-page PWA needs nothing more.
 - **Pickers:** every `<select>` styled with `appearance: none` gets a trailing
   `chevron-down` (`.select-wrap` + `.select-chevron`), the same glyph as the month and
   range pickers, so it never reads as a static card.
-- **Month-scoped views** (`PANELS[id].monthScoped`): Buchungen,
-  Nach Kategorie and Budgets show the header month switcher, re-render
+- **Month-scoped views** (`PANELS[id].monthScoped`): Buchungsübersicht,
+  Kategorienübersicht and Budgets show the header month switcher, re-render
   on a month change, and are the only views where ←/→ change the month.
   A budget's period (month, quarter or year) follows the viewed month, so
   past periods are one step back.
@@ -554,7 +554,7 @@ bottom bar** (primary actions). A single-page PWA needs nothing more.
   the back button above an iOS large title, so the title moving down by
   that row is accepted. The ledger
   search with its bulk actions is the detail's closing link
-  ("In „Buchungen“ zeigen"), not the first stop. Trend and
+  ("In der Buchungsübersicht zeigen"), not the first stop. Trend and
   Detailanalyse share one category/tag picker (`_entityPickerMarkup`).
 - **Content scrolls under the bar.** Do not hide/show the bar on scroll
   — it disorients more than it saves space.

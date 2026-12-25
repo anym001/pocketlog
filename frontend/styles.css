@@ -913,6 +913,11 @@
       }
       .cat-view-name {
         flex: 1;
+        /* A long name wraps at 320 px instead of pushing the ledger button
+           out of the card. */
+        min-width: 0;
+        hyphens: auto;
+        overflow-wrap: anywhere;
         font-size: var(--fs-callout);
         color: var(--text);
       }
