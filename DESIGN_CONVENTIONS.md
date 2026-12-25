@@ -59,6 +59,13 @@ Reference: [HIG: Layout](https://developer.apple.com/design/human-interface-guid
 - **Touch targets:** minimum `44 × 44 px` for all interactive surfaces, even
   when the visual icon is smaller — enlarge via `padding`, not by setting
   `width/height` on transparent hit boxes.
+- **User-entered names can be long and unbroken.** The flexible text column gets
+  `min-width: 0` plus `hyphens: auto` and `overflow-wrap: anywhere` (cards,
+  settings lists, report rows) or an ellipsis (ledger rows, tag chips), so the
+  amount and the controls beside it always stay in the card.
+- **Labels:** every `<label>` names its control with `for`; a heading for a group
+  of buttons is a `.form-label` referenced by `aria-labelledby`
+  (`unit/assets.test.js` checks the labels).
 - **Grouping:** bundle related elements in a card with `border-radius` and
   consistent padding. At least `16px` gap between card groups.
 - **Hierarchy through size & weight, not colour.** Primary action visually
@@ -302,6 +309,9 @@ Reference: [HIG: Color](https://developer.apple.com/design/human-interface-guide
   cards/surfaces `--bg-canvas`, text `--text` — so light/dark look consistent.
 - **Use accent colour sparingly:** at most one primary action per screen
   in `--accent` fill; all further actions as outline or plain.
+- **Second action in the same view:** `.submit-btn.is-secondary` (outline, label
+  in `--accent-text`), e.g. "Nächste Buchung überspringen" above "Speichern".
+  Destructive actions use `.btn-destructive` (outline in `--red`).
 
 ## Typography
 

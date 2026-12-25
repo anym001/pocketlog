@@ -511,6 +511,17 @@
         text-align: center;
         white-space: nowrap;
       }
+      /* Smallest phones: give the arrows the room the label and gaps take. */
+      @media (max-width: 359px) {
+        .header-top,
+        .month-nav {
+          gap: 0;
+        }
+        .month-nav > .month-label {
+          min-width: 0;
+          padding: var(--space-4);
+        }
+      }
       @media (hover: hover) and (pointer: fine) {
         .month-label:hover {
           background: var(--surface-tint);
@@ -600,6 +611,7 @@
         gap: var(--space-8);
       }
       .month-picker-grid .mp-month {
+        min-height: var(--btn-chrome-size);
         padding: var(--space-10) 0;
         background: var(--surface-tint);
         border: 0.5px solid transparent;
@@ -996,6 +1008,9 @@
       }
       .goal-card-name {
         flex: 1;
+        min-width: 0;
+        hyphens: auto;
+        overflow-wrap: anywhere;
         font-size: var(--fs-callout);
         font-weight: 600;
         color: var(--text);
@@ -1319,6 +1334,10 @@
         min-width: 0;
       }
       .t-tag {
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
         background: var(--surface-tint);
         border: var(--border-hairline);
         border-radius: var(--r-xs);
@@ -1387,10 +1406,13 @@
       }
       .cat-info {
         flex: 1;
+        min-width: 0;
       }
       .cat-name {
         font-size: var(--fs-footnote);
         font-weight: 600;
+        hyphens: auto;
+        overflow-wrap: anywhere;
       }
       .cat-bar-wrap {
         height: var(--cat-bar-h);
@@ -1559,11 +1581,11 @@
       .selection-bar-top {
         display: flex;
         align-items: center;
-        gap: var(--space-10);
+        gap: var(--space-4);
       }
       .selection-close {
-        width: var(--icon-list-sm);
-        height: var(--icon-list-sm);
+        width: var(--btn-chrome-size);
+        height: var(--btn-chrome-size);
         flex-shrink: 0;
         display: flex;
         align-items: center;
@@ -1592,6 +1614,7 @@
         font-size: var(--fs-footnote);
         font-weight: 600;
         cursor: pointer;
+        min-height: var(--btn-chrome-size);
         padding: var(--space-4) var(--space-8);
         border-radius: var(--r-sm);
       }
@@ -1945,6 +1968,9 @@
       }
       .drawer-nav-label {
         flex: 1;
+        min-width: 0;
+        hyphens: auto;
+        overflow-wrap: anywhere;
       }
       .drawer-nav-item:active {
         background: var(--surface-tint);
@@ -2248,9 +2274,19 @@
         justify-content: center;
         position: relative;
         margin-bottom: var(--space-20);
+        /* Keeps the title clear of the close button; the spacer mirrors that
+           room on the left, so the title is centred while it fits and moves
+           left before it wraps. */
+        padding-right: calc(var(--btn-chrome-size) + var(--space-8));
+      }
+      .modal-header::before {
+        content: '';
+        flex: 0 9999 calc(var(--btn-chrome-size) + var(--space-8));
       }
       .modal-header h2 {
-        margin-bottom: 0;
+        margin: 0 auto;
+        text-align: center;
+        text-wrap: balance;
       }
       .modal-cancel-btn {
         position: absolute;
@@ -2355,7 +2391,8 @@
       .form-group :is(input, select).is-invalid {
         border-color: var(--red);
       }
-      .form-group label {
+      .form-group label,
+      .form-group .form-label {
         display: block;
         font-size: var(--fs-caption);
         color: var(--text3);
@@ -2547,6 +2584,8 @@
       .tag-picker-chip,
       .tag-suggestion,
       .cat-suggestion {
+        max-width: 100%;
+        overflow-wrap: anywhere;
         background: transparent;
         border: 0.5px solid var(--chip-outline);
         border-radius: var(--r-pill);
@@ -2838,6 +2877,13 @@
       .submit-btn:focus-visible {
         outline: none;
         box-shadow: var(--focus-ring);
+      }
+      /* A second action next to the primary one: outline only, so the view
+         keeps a single filled button. */
+      .submit-btn.is-secondary {
+        background: transparent;
+        color: var(--accent-text);
+        border: 1px solid var(--chip-outline);
       }
       .submit-btn.green {
         background: var(--green-fill);
@@ -3358,6 +3404,17 @@
       .range-custom-field > span {
         color: var(--text3);
         font-weight: 500;
+      }
+      /* Two date fields don't fit side by side on the smallest phones. */
+      @media (max-width: 359px) {
+        .range-custom {
+          grid-template-columns: 1fr;
+          border-radius: var(--r-lg);
+        }
+        .range-custom-field + .range-custom-field {
+          border-left: none;
+          border-top: var(--border-hairline);
+        }
       }
       .range-custom-field input {
         flex: 1;
@@ -4672,6 +4729,7 @@
         margin: 0;
       }
       .auth-remember {
+        min-height: var(--btn-chrome-size);
         display: flex;
         align-items: center;
         gap: var(--space-8);
