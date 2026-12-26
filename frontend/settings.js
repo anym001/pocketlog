@@ -190,7 +190,54 @@ function setSyncAria(status) {
   if (live) live.textContent = status;
 }
 
-async function syncNow() {
+// Sends the waiting writes and refreshes the view. Runs once at a time: the
+// button, `online`, the boot and returning to the app can all ask for it.
+// `quiet` is for passes nobody asked for: no toast about a missing connection,
+// the grey dot says it.
+function syncNow({ quiet = false } = {}) {
+  const sync = appState.sync;
+  clearTimeout(sync.retryTimer);
+  if (!quiet) sync.retries = 0;
+  // Asking during a quiet pass makes it a normal one.
+  sync.quiet = quiet && (!sync.running || sync.quiet);
+  if (!sync.running) {
+    sync.running = _syncPass().finally(() => {
+      sync.running = null;
+    });
+  }
+  return sync.running;
+}
+
+// Writes left over from an earlier visit: sent when the app opens (after the
+// server confirmed the session) and when the user comes back to it. iOS has no
+// Background Sync, and `online` only fires if the connection returns while the
+// app is open.
+async function syncWaitingWrites() {
+  if (!appState.boot.sessionConfirmed || !window.PocketLogOutbox) return;
+  if (!(await window.PocketLogOutbox.count())) {
+    // Nothing waits, but the badge says so: another tab has sent it meanwhile.
+    if (document.getElementById('syncBadge').hidden) return;
+    appState.sync.handedOff = true;
+  }
+  appState.sync.retries = 0;
+  await syncNow({ quiet: true });
+}
+
+// After a pause the connection is often dead for a few seconds more, so an
+// unfinished pass is repeated a few times — not forever, an airplane-mode
+// phone would keep trying for nothing. The next return to the app starts over.
+const SYNC_RETRY_DELAYS_MS = [3000, 10000, 30000];
+
+function _retrySyncLater() {
+  const sync = appState.sync;
+  if (navigator.onLine === false) return; // `online` will tell
+  if (sync.retries >= SYNC_RETRY_DELAYS_MS.length) return;
+  sync.retryTimer = setTimeout(() => {
+    if (document.visibilityState === 'visible') syncNow({ quiet: true });
+  }, SYNC_RETRY_DELAYS_MS[sync.retries++]);
+}
+
+async function _syncPass() {
   const btn = document.getElementById('syncBtn');
   const dot = document.getElementById('syncDot');
 
@@ -202,6 +249,7 @@ async function syncNow() {
   let flushed = 0;
   let failed = 0;
   let interrupted = false;
+  let busy = false;
   let networkErr = navigator.onLine === false;
 
   const drain = async () => {
@@ -211,6 +259,7 @@ async function syncNow() {
       flushed += r.ok;
       failed += r.failed;
       interrupted = !!r.interrupted;
+      busy = !!r.busy;
     } catch (e) {
       networkErr = true;
       console.error('Sync (drain) failed:', e);
@@ -243,6 +292,15 @@ async function syncNow() {
 
   const remaining = window.PocketLogOutbox ? await window.PocketLogOutbox.count() : 0;
   dot.classList.remove('syncing');
+  if (remaining > 0) _retrySyncLater();
+
+  if (busy && remaining > 0) {
+    // Another tab or the worker is sending them; the result comes in with
+    // SYNC_DONE or the next pass.
+    appState.sync.handedOff = true;
+    await updateSyncBadge();
+    return;
+  }
 
   if (networkErr) {
     // Offline is its own state (grey dot, cloud-slash glyph): the writes
@@ -252,7 +310,7 @@ async function syncNow() {
     setSyncBadge(remaining);
     const msg = tr('sync.offlineSaving');
     setSyncAria(msg);
-    toast(msg, 'error');
+    if (!appState.sync.quiet) toast(msg, 'error');
     return;
   }
   if (remaining > 0) {
@@ -261,17 +319,19 @@ async function syncNow() {
     setSyncBadge(remaining);
     const msg = tr('sync.failed');
     setSyncAria(msg);
-    toast(msg, 'error');
+    if (!appState.sync.quiet) toast(msg, 'error');
     return;
   }
 
+  appState.sync.retries = 0;
   setSyncBadge(0);
   setSyncAria(tr('sync.synced'));
   if (failed > 0) {
     const msg = failed === 1 ? tr('sync.oneFailed') : tr('sync.manyFailed', { n: failed });
     toast(msg, 'error');
   }
-  if (flushed > 0 || failed > 0) {
+  if (flushed > 0 || failed > 0 || busy || appState.sync.handedOff) {
+    appState.sync.handedOff = false;
     await refreshDomainAfterSync();
   } else {
     await loadAndRender();
@@ -462,6 +522,7 @@ async function retryFailedSync() {
   if (!window.PocketLogOutbox) return;
   const n = await window.PocketLogOutbox.requeueFailed();
   if (n > 0) updateSyncBadge();
+  await appState.sync.running; // a pass under way would not see them
   await syncNow();
   await updateFailedNotice();
 }
@@ -638,6 +699,9 @@ async function updateSyncBadge() {
 
 window.addEventListener('offline', () => updateSyncBadge());
 window.addEventListener('online', () => syncNow());
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') syncWaitingWrites();
+});
 
 // Desktop / Magic-Keyboard shortcuts. Cmd (macOS / iPad) and Ctrl
 // (Windows / Linux) are treated alike. Arrow keys for month

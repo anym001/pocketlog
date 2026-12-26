@@ -308,3 +308,73 @@ test('offline writes reach the server in order when the first replay fails', asy
   expect(ids.map((x) => x.length)).toEqual([1, 1]);
   expect(ids[0][0]).toBeLessThan(ids[1][0]);
 });
+
+test.describe('changes left waiting from an earlier visit', () => {
+  // As on iOS: no Background Sync, and no `online` event, because the
+  // connection was already back when the app is opened or resumed.
+  async function leaveOneWaiting(page, name) {
+    await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+    const [worker] = page.context().serviceWorkers();
+    await worker.evaluate(() => delete ServiceWorkerRegistration.prototype.sync);
+    await setWorkerOnline(page, false);
+    await page.evaluate(() => window.openRecurringModal());
+    await page.fill('#recEditName', name);
+    await page.fill('#recEditAmount', '7');
+    await page.evaluate(() => window.saveRecurringEdit());
+    await expect(page.locator('#syncBadge')).toHaveText('1');
+  }
+
+  const onServer = (page, name) =>
+    page.evaluate(
+      async (n) => (await api('GET', '/recurring')).filter((r) => r.name === n).length,
+      name,
+    );
+
+  test('are sent when the app opens', async ({ page }) => {
+    const name = `Reopened ${RUN}`;
+    await leaveOneWaiting(page, name);
+    await setWorkerOnline(page, true);
+    await page.reload();
+    await expect.poll(() => onServer(page, name)).toBe(1);
+    await expect(page.locator('#syncBadge')).toBeHidden();
+    await expect
+      .poll(() => page.evaluate((n) => appState.recurring.rules.some((r) => r.name === n), name))
+      .toBe(true);
+  });
+
+  test('are sent on returning to the app, quietly retried while the connection is dead', async ({
+    page,
+  }) => {
+    const name = `Resumed ${RUN}`;
+    await leaveOneWaiting(page, name);
+    const toasts = page.locator('#toastHost .toast');
+    await expect(toasts).toHaveCount(0);
+
+    const resume = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await resume();
+    await expect.poll(() => page.evaluate(() => appState.sync.retries)).toBe(1);
+    await expect(page.locator('#syncDot')).toHaveClass(/offline/);
+    await expect(toasts).toHaveCount(0);
+
+    // The connection recovers without any event: the retry gets it through.
+    await setWorkerOnline(page, true);
+    await expect(page.locator('#syncBadge')).toBeHidden();
+    expect(await onServer(page, name)).toBe(1);
+  });
+
+  test('are sent once when two tabs return together', async ({ page, context }) => {
+    const name = `Tabs ${RUN}`;
+    const second = await context.newPage();
+    await bootIntoApp(second);
+    await leaveOneWaiting(page, name);
+    await second.evaluate(() => window.updateSyncBadge());
+    await expect(second.locator('#syncBadge')).toHaveText('1');
+    await setWorkerOnline(page, true);
+    await Promise.all([page, second].map((p) => p.evaluate(() => window.syncWaitingWrites())));
+    for (const p of [page, second]) {
+      await expect(p.locator('#syncBadge')).toBeHidden();
+      expect(await p.evaluate(() => PocketLogOutbox.failedCount())).toBe(0);
+    }
+    expect(await onServer(page, name)).toBe(1);
+  });
+});

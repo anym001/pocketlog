@@ -213,6 +213,18 @@ const appState = {
     authDelay: 0,
   },
 
+  // Sending the waiting offline writes (settings.js syncNow). `running` is the
+  // pass under way, `quiet` whether it may toast a missing connection;
+  // `retryTimer` / `retries` repeat an unfinished one. `handedOff`: another tab
+  // or the worker is sending, so the lists need a reload once that is through.
+  sync: {
+    running: null,
+    quiet: false,
+    retryTimer: null,
+    retries: 0,
+    handedOff: false,
+  },
+
   // Tag picker modal — only the ledger's bulk add/remove actions still use
   // it; the two forms pick tags inline through tagChooser above.
   // `bulkRemovePool` holds the union of tags present on the currently
