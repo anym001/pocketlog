@@ -390,7 +390,7 @@ const CAT_CHOOSERS = {
     hint: 'goalCatSuggestionsHint',
     // A savings goal fills up from income, a debt tracker is paid down by
     // expenses — so the goal's direction picks the side to rank by.
-    type: () => (document.getElementById('goalEditDirection')?.value === 'pay_down' ? 'out' : 'in'),
+    type: () => goalCountedType(),
     taken: () => _goalTakenCategoryIds(appState.goals.editingId),
     // The new-goal form names itself after the chosen category for as long as
     // the name is still its own suggestion.

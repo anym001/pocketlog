@@ -3740,6 +3740,11 @@
         vertical-align: middle;
         font-family: var(--font-body);
       }
+      /* More money than before: not the expense colour. */
+      .trend-stat-delta.is-positive {
+        color: var(--green-text);
+        background: color-mix(in oklab, var(--green) 15%, transparent);
+      }
 
 
       .report-tx-row {

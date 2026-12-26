@@ -1500,6 +1500,16 @@
               <svg class="ui-icon select-chevron" aria-hidden="true"><use href="#icon-chevron-down" /></svg>
             </div>
           </div>
+          <div class="form-group" id="goalCountedTypeGroup">
+            <label for="goalEditCountedType" data-i18n="goals.countedType">Als gespart zählen</label>
+            <div class="select-wrap">
+              <select id="goalEditCountedType" data-action-change="onGoalDirectionChange">
+                <option value="in" data-i18n="goals.countedIn">Einnahmen der Kategorie</option>
+                <option value="out" data-i18n="goals.countedOut">Ausgaben der Kategorie</option>
+              </select>
+              <svg class="ui-icon select-chevron" aria-hidden="true"><use href="#icon-chevron-down" /></svg>
+            </div>
+          </div>
           <div class="form-group">
             <label id="goalCatSearchLabel" for="goalCatSearch" data-i18n="goals.category">Kategorie</label>
             <div class="search-wrap cat-chooser-search">

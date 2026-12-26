@@ -66,7 +66,9 @@ function _totalsByTag(txs, type = 'out') {
 // figures never drift through float — mirroring the backend's money rule.
 // Never mutates its inputs; returns a fresh summary object.
 function _goalProgress(goal, pool) {
-  const wantType = goal.direction === 'pay_down' ? 'out' : 'in';
+  // A debt is always paid down by expenses; a savings goal counts the side the
+  // user picked (rows cached before the field existed: income).
+  const wantType = goal.direction === 'pay_down' ? 'out' : goal.counted_type || 'in';
   let matchedCents = 0;
   for (const t of pool) {
     if (t.category_id !== goal.category_id) continue;
@@ -437,18 +439,87 @@ function _colorWithAlpha(color, alpha) {
   return c;
 }
 
-// Rows of the forecast's category table: the average scaled to the selected
-// period next to what was spent in it. A category that is new in this period
-// has no average yet but is part of the projected total, so it gets a row too.
-function _forecastRows(histByCat, curByCat, scale) {
-  const ids = new Set([...Object.keys(histByCat), ...Object.keys(curByCat)]);
-  return [...ids]
-    .map((id) => ({
-      catId: parseInt(id, 10),
-      avg: (histByCat[id] || 0) * scale,
-      current: curByCat[id] || 0,
-    }))
-    .sort((a, b) => b.avg - a.avg || b.current - a.current);
+// Whole days from one ISO date to another (UTC, so no daylight-saving hour).
+function _daysBetween(fromIso, toIso) {
+  return Math.round((Date.parse(toIso) - Date.parse(fromIso)) / 86400000);
+}
+
+// The spending forecast for the period [from, to], one row per category plus
+// the total. `hist` holds the bookings of complete months only, [histFrom,
+// histTo]; months before the first booking don't count, or a young ledger
+// would halve every average.
+//
+// What is still to come is read off the history day by day: a day that usually
+// costs 40 adds 40. Scaling the spending so far to the whole period instead
+// takes a rent paid on the 1st for thirty rents. A category booked at most
+// about once a month (rent, subscriptions) is expected exactly once: booked
+// this month means done, whatever the day, not booked means still due.
+//
+// Rows: `avg` for a period of this length, `current` spent in it so far,
+// `projected` at its end. A category without history has no average but is part
+// of the total, so it gets a row too.
+function _forecast(hist, cur, { histFrom, histTo, from, to, today }) {
+  const first = hist.reduce((min, t) => (t.date < min ? t.date : min), histTo);
+  const start = first.slice(0, 7) + '-01' > histFrom ? first.slice(0, 7) + '-01' : histFrom;
+  const months = _monthSpan(start, histTo);
+  const histDays = _daysBetween(start, histTo) + 1;
+  const totalDays = _daysBetween(from, to) + 1;
+
+  const cats = new Map();
+  const slot = (id) => {
+    if (!cats.has(id)) {
+      cats.set(id, { sum: 0, count: 0, byDay: Array(32).fill(0), current: 0, thisMonth: false });
+    }
+    return cats.get(id);
+  };
+  for (const t of hist) {
+    if (t.type !== 'out') continue;
+    const c = slot(t.category_id);
+    c.sum += t.amount;
+    c.count += 1;
+    c.byDay[Number(t.date.slice(8, 10))] += t.amount;
+  }
+  for (const t of cur) {
+    if (t.type !== 'out') continue;
+    const c = slot(t.category_id);
+    c.current += t.amount;
+    if (t.date.slice(0, 7) === today.slice(0, 7)) c.thisMonth = true;
+  }
+
+  // The days still to come, as month parts [month, first day, last day]; the
+  // last day of a short month stands in for the ones it lacks.
+  const parts = [];
+  if (to > today) {
+    const begin = from > today ? from : null;
+    for (const key of _bucketAxis(begin || today, to, 'month')) {
+      const len = new Date(Number(key.slice(0, 4)), Number(key.slice(5, 7)), 0).getDate();
+      let a = 1;
+      if (begin && key === begin.slice(0, 7)) a = Number(begin.slice(8, 10));
+      if (!begin && key === today.slice(0, 7)) a = Number(today.slice(8, 10)) + 1;
+      const b = key === to.slice(0, 7) ? Number(to.slice(8, 10)) : len;
+      if (a <= b) parts.push([key, a, b === len ? 31 : b]);
+    }
+  }
+
+  const rows = [...cats].map(([catId, c]) => {
+    const once = c.count <= months * 1.2;
+    let rest = 0;
+    for (const [key, a, b] of parts) {
+      const running = key === today.slice(0, 7);
+      if (once && running && c.thisMonth) continue;
+      const wholeRest = b === 31 && (a === 1 || (once && running));
+      if (wholeRest) rest += c.sum;
+      else for (let d = a; d <= b; d++) rest += c.byDay[d];
+    }
+    return {
+      catId,
+      avg: (c.sum * totalDays) / histDays,
+      current: c.current,
+      projected: c.current + rest / months,
+    };
+  });
+  rows.sort((a, b) => b.avg - a.avg || b.current - a.current);
+  return { rows, months, projected: rows.reduce((s, r) => s + r.projected, 0) };
 }
 
 // Node/Vitest only — the browser classic-script load skips this.
@@ -476,6 +547,6 @@ if (typeof module !== 'undefined' && module.exports) {
     _monthlyInOut,
     _sortDetailTxs,
     _colorWithAlpha,
-    _forecastRows,
+    _forecast,
   };
 }

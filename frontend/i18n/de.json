@@ -179,6 +179,9 @@
     "direction": "Art",
     "directionSaveUp": "Sparen",
     "directionPayDown": "Schulden abbauen",
+    "countedType": "Als gespart zählen",
+    "countedIn": "Einnahmen der Kategorie",
+    "countedOut": "Ausgaben der Kategorie",
     "category": "Kategorie",
     "initialAmount": "Startbetrag",
     "initialSaved": "Bereits gespart",
@@ -493,7 +496,8 @@
     "perCategory": "Pro Kategorie",
     "colCategory": "Kategorie",
     "colCurrent": "Aktuell",
-    "basis": "Tag {day} von {total} · Basis: letzte 12 Monate"
+    "basis": "Tag {day} von {total} · Basis: letzte {months} Monate",
+    "basisOne": "Tag {day} von {total} · Basis: letzter Monat"
   },
   "importExport": {
     "export": "Als CSV exportieren",

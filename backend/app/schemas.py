@@ -164,6 +164,10 @@ class GoalBase(BaseModel):
     # 'save_up' counts contributions up to target_amount; 'pay_down'
     # counts repayments down from initial_amount toward target_amount.
     direction: Literal["save_up", "pay_down"]
+    # Which bookings count toward it. Optional so that clients unaware of the
+    # field keep working: crud fills in the stored value, or 'in'. A debt is
+    # always paid down by expenses.
+    counted_type: Literal["in", "out"] | None = None
     # The single category whose transactions feed this goal (1:1 per user).
     category_id: int
     # Baseline anchor: for pay_down the starting debt; for save_up the
@@ -183,6 +187,8 @@ class GoalBase(BaseModel):
     @model_validator(mode="after")
     def _check_amounts(self) -> "GoalBase":
         _check_goal_amounts(self.direction, self.initial_amount, self.target_amount)
+        if self.direction == "pay_down":
+            self.counted_type = "out"
         return self
 
 
@@ -642,6 +648,8 @@ class BackupTransaction(BaseModel):
 class BackupGoal(BaseModel):
     name: NameStr = Field(min_length=1, max_length=100)
     direction: Literal["save_up", "pay_down"]
+    # Absent in backups from before the field existed.
+    counted_type: Literal["in", "out"] = "in"
     category: NameStr = Field(min_length=1, max_length=100)
     initial_amount: Decimal = Field(
         ge=0, max_digits=12, decimal_places=2, default=Decimal("0")
@@ -654,6 +662,8 @@ class BackupGoal(BaseModel):
     @model_validator(mode="after")
     def _check_amounts(self) -> "BackupGoal":
         _check_goal_amounts(self.direction, self.initial_amount, self.target_amount)
+        if self.direction == "pay_down":
+            self.counted_type = "out"
         return self
 
 

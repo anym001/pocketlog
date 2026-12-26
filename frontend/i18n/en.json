@@ -179,6 +179,9 @@
     "direction": "Type",
     "directionSaveUp": "Save up",
     "directionPayDown": "Pay down debt",
+    "countedType": "Counts as saved",
+    "countedIn": "Income in the category",
+    "countedOut": "Expenses in the category",
     "category": "Category",
     "initialAmount": "Starting amount",
     "initialSaved": "Already saved",
@@ -493,7 +496,8 @@
     "perCategory": "Per category",
     "colCategory": "Category",
     "colCurrent": "Current",
-    "basis": "Day {day} of {total} · based on last 12 months"
+    "basis": "Day {day} of {total} · based on the last {months} months",
+    "basisOne": "Day {day} of {total} · based on the last month"
   },
   "importExport": {
     "export": "Export as CSV",
