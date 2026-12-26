@@ -101,6 +101,18 @@ with the snapshot (remove any leftover `-wal`/`-shm` files next to it).
 With the **MariaDB option**, back up on the database side instead:
 `mariadb-dump --single-transaction pocketlog`.
 
+### Updating and rolling back
+
+A new version migrates the database on its first start. An older version does
+not start on a migrated database (`Can't locate revision …` in the log), so
+pointing back to the old tag is only enough if the update brought no migration.
+
+1. **Before the update:** take a whole-database snapshot (see above).
+2. **Update:** switch to the new tag and recreate the container.
+3. **To roll back:** stop the container, restore the snapshot, switch back to
+   the old tag and start it. Bookings made after the snapshot are lost; export
+   them as CSV first if you need them.
+
 ## Emergency Recovery
 
 Forgot the admin password:
