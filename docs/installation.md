@@ -112,11 +112,16 @@ docker pull anym001/pocketlog:<tag>      # Docker Hub
 | Tag | Source | Purpose |
 |---|---|---|
 | `:X.Y.Z` | Release tag on `main` | **Production** — fixed version, update when ready |
-| `:latest` | Latest `main` state | Tracks every `main` merge |
+| `:latest` | Latest release tag | Moves with every release |
 | `:dev` | Latest `dev` state | **Maintainers only** — pre-production/staging for testing |
 
 **Recommendation:** Pin production to a fixed `:X.Y.Z` tag (not `:latest`),
-so a new `main` merge does not silently update your instance — and rollback is
-trivial (point to the old tag). A **staging** instance can track `:dev`
-(or `:latest`) to review changes before production. The branching and release
-workflow is described in [`CONTRIBUTING.md`](../CONTRIBUTING.md).
+so a new release does not silently update your instance. A **staging** instance
+can track `:dev` (or `:latest`) to review changes before production. The
+branching and release workflow is described in
+[`CONTRIBUTING.md`](../CONTRIBUTING.md).
+
+**Back up the database before every update.** Database migrations run on the
+first start of the new version, and an older version does not start on a
+migrated database. Going back then takes the old tag **and** the backup — see
+[Updating and rolling back](operations.md#updating-and-rolling-back).
