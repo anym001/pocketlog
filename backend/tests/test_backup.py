@@ -35,6 +35,7 @@ def _seed_account(client):
             "name": "Backup Goal",
             "direction": "save_up",
             "category_id": goal_cat_id,
+            "counted_type": "out",
             "target_amount": "500.00",
             "start_date": "2026-01-01",
         },
@@ -88,7 +89,7 @@ def test_export_shape_and_headers(authed_client):
     assert body["settings"]["locale"]
     assert any(c["name"] == "Backup-Cat" for c in body["categories"])
     assert "Backup-Tag" in body["tags"]
-    assert len(body["goals"]) == 1
+    assert [g["counted_type"] for g in body["goals"]] == ["out"]
     assert len(body["budgets"]) == 1
     assert len(body["recurring_rules"]) == 1
     # Rule cursor state travels with the backup.

@@ -76,7 +76,7 @@ function loadSw({ version } = {}) {
       registration: {},
       clients: { matchAll: async () => [] },
       skipWaiting() {},
-      PocketLogOutbox: {},
+      PocketLogOutbox: { REPLAY_HEADER: 'X-Outbox-Replay' },
     },
     importScripts() {},
     caches,
@@ -320,18 +320,55 @@ describe('handleWrite — write timeout queues offline', () => {
 
   // A minimal Request stand-in: handleWrite only needs url/method, a
   // Content-Type header, and clone()/json() to read the body for the outbox.
-  function makeWriteRequest(url, method, body) {
+  function makeWriteRequest(url, method, body, extraHeaders = {}) {
     const make = () => ({
       url,
       method,
       headers: {
-        get: (h) => (h.toLowerCase() === 'content-type' ? 'application/json' : null),
+        get: (h) =>
+          (h?.toLowerCase() === 'content-type' ? 'application/json' : null) ||
+          extraHeaders[h] ||
+          null,
       },
       clone: () => make(),
       json: async () => body,
     });
     return make();
   }
+
+  it('passes the failure of an outbox replay on instead of queueing it again', async () => {
+    const { sw, sandbox } = loadSw();
+    const queued = [];
+    sandbox.self.PocketLogOutbox.enqueue = async (e) => queued.push(e);
+    sandbox.fetch = async () => {
+      throw new TypeError('offline');
+    };
+    const url = 'https://app.test/api/goals';
+
+    const replay = makeWriteRequest(url, 'POST', { name: 'x' }, { 'X-Outbox-Replay': '1' });
+    await expect(sw.handleWrite(replay)).rejects.toThrow('offline');
+    expect(queued).toHaveLength(0);
+
+    // The same write coming from the app is still queued.
+    expect((await sw.handleWrite(makeWriteRequest(url, 'POST', { name: 'x' }))).status).toBe(202);
+    expect(queued).toHaveLength(1);
+  });
+
+  it('background sync: an interrupted replay rejects, so the browser tries again', async () => {
+    const { sandbox } = loadSw();
+    const run = async (result) => {
+      sandbox.self.PocketLogOutbox.drain = async () => result;
+      let done;
+      sandbox.self._listeners.sync({
+        tag: 'pocketlog-outbox',
+        waitUntil: (p) => (done = p),
+      });
+      return done;
+    };
+    await expect(run({ ok: 1, failed: 0, interrupted: true })).rejects.toThrow('interrupted');
+    await expect(run({ ok: 0, failed: 0, busy: true })).rejects.toThrow('interrupted');
+    await expect(run({ ok: 1, failed: 0, interrupted: false })).resolves.toBeUndefined();
+  });
 
   it('aborts a stalled write past WRITE_TIMEOUT_MS and queues it as a 202', async () => {
     vi.useFakeTimers();
@@ -471,7 +508,7 @@ describe('API cache — sign-out boundaries', () => {
     const res = await sw.handleWrite({
       url: 'https://app.test/api/admin/users',
       method: 'POST',
-      headers: { get: () => 'application/json' },
+      headers: { get: (h) => (h === 'Content-Type' ? 'application/json' : null) },
       clone() {
         return this;
       },

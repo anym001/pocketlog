@@ -24,7 +24,7 @@ function openModal(tx) {
   if (lblAmount)
     lblAmount.textContent = tr('tx.amount', { symbol: window.I18N ? I18N.currencySymbol() : '€' });
   document.getElementById('inputAmount').placeholder = _formatAmountInput(0);
-  clearBookingFieldErrors();
+  clearFieldErrors('modalOverlay');
   document.getElementById('deleteBtn').style.display = tx ? 'block' : 'none';
   document.getElementById('modalOverlay').classList.add('open');
   remeasureCatChooser('transaction');
@@ -33,73 +33,27 @@ function openModal(tx) {
   document.body.style.overflow = 'hidden';
   focusOnOpen(document.getElementById('modalOverlay'), 'inputAmount', 300);
   document.getElementById('modalOverlay').dataset.editId = tx?.id || '';
-  // Baseline for the unsaved-changes check in closeModal.
-  appState.form.pristine = _bookingFormSnapshot();
+  guardBookingForm();
   trapFocusIn(document.querySelector('#modalOverlay .modal'), 'booking');
 }
 
-// Serialised form state, compared against the snapshot taken at open to tell
-// a discarded draft from an untouched modal.
-function _bookingFormSnapshot() {
-  return JSON.stringify({
-    amount: document.getElementById('inputAmount').value.trim(),
-    desc: document.getElementById('inputDesc').value.trim(),
-    date: document.getElementById('inputDate').value,
-    cat: appState.catChooser.transaction.selectedId,
-    type: appState.form.type,
-    tags: [...appState.form.tags].sort(),
-  });
-}
-function _bookingFormIsDirty() {
-  return appState.form.pristine != null && _bookingFormSnapshot() !== appState.form.pristine;
+function guardBookingForm() {
+  guardForm('booking', 'modalOverlay', () => [
+    appState.catChooser.transaction.selectedId,
+    appState.form.type,
+    [...appState.form.tags].sort(),
+  ]);
 }
 
-// Closing discards the draft, so an edited form asks first — the X, the
-// backdrop and Escape all land here. Internal callers that close *after*
-// persisting (save, delete, offline enqueue) pass force:true; without it they
-// would prompt about changes they just wrote.
 async function closeModal({ force = false } = {}) {
-  if (!force && _bookingFormIsDirty()) {
-    const discard = await confirmAction({
-      title: tr('tx.discardTitle'),
-      message: tr('tx.discardMessage'),
-      confirmLabel: tr('tx.discardConfirm'),
-      cancelLabel: tr('tx.keepEditing'),
-      destructive: true,
-    });
-    if (!discard) return;
-  }
-  appState.form.pristine = null;
+  if (!force && formIsDirty('booking') && !(await confirmDiscard())) return;
+  releaseFormGuard('booking');
   document.getElementById('modalOverlay').classList.remove('open');
   document.body.style.overflow = '';
   releaseFocusTrap('booking');
   restoreModalFocus('booking');
 }
 
-// ---- Field-level validation (label -> input -> message under the field) ----
-const _BOOKING_ERROR_SLOTS = {
-  inputAmount: 'errAmount',
-  inputDate: 'errDate',
-  catSearch: 'errCat',
-};
-
-function _setBookingFieldError(fieldId, msg) {
-  const field = document.getElementById(fieldId);
-  const slot = document.getElementById(_BOOKING_ERROR_SLOTS[fieldId]);
-  if (!field || !slot) return;
-  field.classList.toggle('is-invalid', !!msg);
-  slot.textContent = msg || '';
-  slot.hidden = !msg;
-}
-
-function clearBookingFieldErrors() {
-  Object.keys(_BOOKING_ERROR_SLOTS).forEach((id) => _setBookingFieldError(id, ''));
-}
-
-// Bound on input/change so a correction clears its own message immediately.
-function clearBookingFieldError(fieldId) {
-  _setBookingFieldError(fieldId, '');
-}
 // Backdrop dismiss shared by every modal overlay. The delegation engine
 // (core.js) binds `this` to the overlay carrying the data-action attribute —
 // the click counts as "outside" exactly when it landed on the overlay itself
@@ -123,14 +77,31 @@ function closeModalOutside(e) {
   // Forward `this` (the overlay) — closeOnBackdrop's outside check needs it.
   closeOnBackdrop.call(this, e, closeModal);
 }
-function editTransaction(id) {
-  const num = Number(id);
+function _findTx(id) {
   const pools = [appState.ledger.all, appState.reports.txPool, appState.ledger.transactions];
   for (const p of pools) {
-    if (!p) continue;
-    const t = p.find((t) => t.id === num);
-    if (t) return openModal(t);
+    const t = p && p.find((x) => x.id === Number(id));
+    if (t) return t;
   }
+  return null;
+}
+
+// Names the booking about to go: after a swipe, or below an edited form, "this
+// one" is not always the one in view.
+function confirmDeleteTx(id) {
+  const t = _findTx(id);
+  return confirmAction({
+    title: tr('tx.deleteConfirm'),
+    message: t
+      ? [txTitle(t), fmtSignedCurrency(t.amount, t.type), fmtDate(t.date)].join(' · ')
+      : '',
+    confirmLabel: tr('common.delete'),
+  });
+}
+
+function editTransaction(id) {
+  const t = _findTx(id);
+  if (t) return openModal(t);
   // If the TX is in no pool (e.g. it was just removed by a sync): don't
   // silently open the create form — show a notice.
   toast(tr('tx.notFound'));
@@ -151,8 +122,7 @@ async function _enqueueOfflineDelete(id, err) {
 async function deleteCurrentTransaction() {
   const editId = document.getElementById('modalOverlay').dataset.editId;
   if (!editId) return;
-  if (!(await confirmAction({ title: tr('tx.deleteConfirm'), confirmLabel: tr('common.delete') })))
-    return;
+  if (!(await confirmDeleteTx(editId))) return;
   try {
     await api('DELETE', `/transactions/${editId}`);
     await closeModal({ force: true });
@@ -163,8 +133,7 @@ async function deleteCurrentTransaction() {
       updateSyncBadge();
       return;
     }
-    console.warn('delete failed', e);
-    toast(e.status >= 500 ? tr('tx.deleteServerError') : tr('tx.deleteFailed'), 'error');
+    toastWriteError(e, 'tx.deleteFailed');
   }
 }
 
@@ -209,17 +178,12 @@ async function addTransaction() {
   // Errors go under their field, not into a toast that names neither.
   // category_id is required by the API, so it is checked here too — it used
   // to reach the server as null and come back as an unreadable 422.
-  clearBookingFieldErrors();
-  const invalid = [
+  const invalid = showFieldErrors('modalOverlay', [
     !amount && ['inputAmount', tr('tx.errAmount')],
     !date && ['inputDate', tr('tx.errDate')],
     !cat && ['catSearch', tr('tx.errCategory')],
-  ].filter(Boolean);
-  if (invalid.length) {
-    invalid.forEach(([field, msg]) => _setBookingFieldError(field, msg));
-    document.getElementById(invalid[0][0]).focus();
-    return;
-  }
+  ]);
+  if (invalid) return;
   const body = {
     amount,
     desc,
@@ -271,17 +235,7 @@ async function addTransaction() {
       toast(tr('tx.queuedOffline'));
       return;
     }
-    // The raw message is `API POST /transactions → 422` — useful in the
-    // console, useless in a toast.
-    console.warn('save failed', e);
-    toast(
-      e.status === 422
-        ? tr('tx.saveInvalid')
-        : e.status >= 500
-          ? tr('tx.saveServerError')
-          : tr('tx.saveFailed'),
-      'error',
-    );
+    toastWriteError(e, e.status === 422 ? 'tx.saveInvalid' : 'tx.saveFailed');
   }
 }
 

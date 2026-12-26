@@ -34,13 +34,9 @@ const appState = {
 
   // Draft of the booking form (the in/out toggle and the tags being attached
   // to the next transaction). currentType / currentTags.
-  //
-  // `pristine` is the serialised form state at open — closeModal compares
-  // against it to ask before discarding a draft. Null while no modal is up.
   form: {
     type: 'out',
     tags: [],
-    pristine: null,
   },
 
   // Tag chooser under the booking and recurring forms: a search field over
@@ -69,8 +65,9 @@ const appState = {
   // from one row to three. That cap is applied to the DOM directly, so nothing
   // about it is held here.
   //
-  // `auto` marks a selection the form picked itself (the top-ranked category)
-  // rather than one the user tapped. Switching the type re-picks an automatic
+  // `auto` marks a selection the user has not tapped. Goals and budgets start
+  // on the top-ranked category (CAT_CHOOSERS[ctx].preselect), the others on
+  // none. Switching the type re-picks an automatic
   // choice — otherwise flipping to income would leave the expense default
   // selected — but never overrides a deliberate one.
   catChooser: {
@@ -182,6 +179,9 @@ const appState = {
     searchQuery: '',
     categoryFilterId: null,
     tagFilterName: null,
+    // The period a drill-down covers: { label, from, to }. No from/to = all
+    // bookings; null = the month being viewed (ledger.js openDrillDown).
+    searchScope: null,
     infoPanelSeq: 0,
     goalRelayoutTimer: null,
   },
@@ -215,6 +215,18 @@ const appState = {
     authRetrying: false,
     authTimer: null,
     authDelay: 0,
+  },
+
+  // Sending the waiting offline writes (settings.js syncNow). `running` is the
+  // pass under way, `quiet` whether it may toast a missing connection;
+  // `retryTimer` / `retries` repeat an unfinished one. `handedOff`: another tab
+  // or the worker is sending, so the lists need a reload once that is through.
+  sync: {
+    running: null,
+    quiet: false,
+    retryTimer: null,
+    retries: 0,
+    handedOff: false,
   },
 
   // Tag picker modal — only the ledger's bulk add/remove actions still use

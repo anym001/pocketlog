@@ -21,7 +21,13 @@
     "usageNone": "Nicht verwendet",
     "usageOne": "Einmal verwendet",
     "usageMany": "{n}-mal verwendet",
-    "notConnectedYet": "Noch keine Verbindung zum Server – bitte gleich erneut versuchen."
+    "notConnectedYet": "Noch keine Verbindung zum Server – bitte gleich erneut versuchen.",
+    "discardTitle": "Eingaben verwerfen?",
+    "discardMessage": "Deine Eingaben gehen verloren.",
+    "discardConfirm": "Verwerfen",
+    "keepEditing": "Weiter bearbeiten",
+    "tryLater": "Versuch es später noch einmal.",
+    "checkConnection": "Prüf die Verbindung und versuch es noch einmal."
   },
   "menu": {
     "title": "Menü",
@@ -53,7 +59,9 @@
   },
   "search": {
     "placeholder": "Buchungen durchsuchen",
-    "label": "Buchungen durchsuchen"
+    "label": "Buchungen durchsuchen",
+    "allMonths": "Alle Monate",
+    "showAll": "Alle Monate"
   },
   "fab": {
     "newTransaction": "Neue Buchung",
@@ -63,7 +71,7 @@
     "loginTitle": "Anmelden",
     "username": "Benutzername",
     "password": "Passwort",
-    "rememberMe": "Eingeloggt bleiben",
+    "rememberMe": "Angemeldet bleiben",
     "loginSubmit": "Anmelden",
     "setupTitle": "Ersteinrichtung",
     "setupIntro": "Lege das Administrator-Konto an, das künftig die App verwaltet.",
@@ -84,6 +92,7 @@
     "setupAlreadyDone": "Die Ersteinrichtung ist bereits abgeschlossen. Bitte neu laden."
   },
   "pwd": {
+    "rules": "Mindestens 12 Zeichen, mit Groß- und Kleinbuchstaben, Zahl und Sonderzeichen.",
     "tooShort": "Das Passwort muss mindestens {n} Zeichen lang sein.",
     "tooLong": "Das Passwort darf höchstens {n} Zeichen lang sein.",
     "needUpper": "Das Passwort braucht mindestens einen Großbuchstaben.",
@@ -161,7 +170,9 @@
     "emptyViewHint": "Erstelle Kategorien in den Einstellungen.",
     "editAria": "Kategorie „{name}“ bearbeiten",
     "addTxAria": "Buchung in „{name}“ anlegen",
-    "viewTxAria": "Buchungen in „{name}“ ansehen"
+    "viewTxAria": "Buchungen in „{name}“ ansehen",
+    "saveFailed": "Kategorie konnte nicht gespeichert werden.",
+    "deleteFailed": "Kategorie konnte nicht gelöscht werden."
   },
   "goals": {
     "create": "Ziel erstellen",
@@ -171,6 +182,9 @@
     "direction": "Art",
     "directionSaveUp": "Sparen",
     "directionPayDown": "Schulden abbauen",
+    "countedType": "Als gespart zählen",
+    "countedIn": "Einnahmen der Kategorie",
+    "countedOut": "Ausgaben der Kategorie",
     "category": "Kategorie",
     "initialAmount": "Startbetrag",
     "initialSaved": "Bereits gespart",
@@ -194,7 +208,9 @@
     "saveTargetTooLow": "Der Zielbetrag muss größer als der Startbetrag sein.",
     "debtTargetInvalid": "Die Anfangsschuld muss größer als das Restziel sein.",
     "deleteConfirm": "Ziel wirklich löschen?",
-    "editAria": "Ziel {name} bearbeiten"
+    "editAria": "Ziel {name} bearbeiten",
+    "saveFailed": "Ziel konnte nicht gespeichert werden.",
+    "deleteFailed": "Ziel konnte nicht gelöscht werden."
   },
   "budget": {
     "create": "Budget erstellen",
@@ -212,11 +228,14 @@
     "allCategoriesTaken": "Alle Kategorien haben bereits ein Budget.",
     "spentOf": "{spent} von {limit}",
     "remaining": "Noch {amount} übrig",
+    "remainingNear": "Nur noch {amount} übrig",
     "overBy": "{amount} über dem Limit",
     "categoryTaken": "Diese Kategorie hat bereits ein Budget.",
     "invalidAmount": "Gib ein gültiges Limit größer als null ein.",
     "deleteConfirm": "Budget wirklich löschen?",
-    "editAria": "Budget {name} bearbeiten"
+    "editAria": "Budget {name} bearbeiten",
+    "saveFailed": "Budget konnte nicht gespeichert werden.",
+    "deleteFailed": "Budget konnte nicht gelöscht werden."
   },
   "recurring": {
     "create": "Regel erstellen",
@@ -251,12 +270,12 @@
       "daily": "Alle {n} Tage",
       "weeklyOne": "Wöchentlich am {weekday}",
       "weekly": "Alle {n} Wochen am {weekday}",
-      "monthlyOne": "Monatlich am Tag {day}",
-      "monthly": "Alle {n} Monate am Tag {day}",
-      "quarterlyOne": "Quartalsweise am Tag {day}",
-      "quarterly": "Alle {n} Quartale am Tag {day}",
-      "yearlyOne": "Jährlich am Tag {day}",
-      "yearly": "Alle {n} Jahre am Tag {day}"
+      "monthlyOne": "Monatlich am {day}.",
+      "monthly": "Alle {n} Monate am {day}.",
+      "quarterlyOne": "Quartalsweise am {day}.",
+      "quarterly": "Alle {n} Quartale am {day}.",
+      "yearlyOne": "Jährlich am {day}. {month}",
+      "yearly": "Alle {n} Jahre am {day}. {month}"
     },
     "weekdays": {
       "mon": "Mo",
@@ -302,7 +321,11 @@
     "pausedToast": "Regel pausiert.",
     "resumedToast": "Regel fortgesetzt.",
     "toggleFailed": "Status konnte nicht geändert werden.",
-    "pausedHint": "Diese Wiederholung ist pausiert."
+    "pausedHint": "Diese Wiederholung ist pausiert.",
+    "deleteFailed": "Regel konnte nicht gelöscht werden.",
+    "ended": "Beendet",
+    "booksNowOne": "Beim Speichern wird eine Buchung angelegt.",
+    "booksNow": "Beim Speichern werden {count} Buchungen angelegt."
   },
   "tags": {
     "title": "Tags",
@@ -322,7 +345,9 @@
     "limitReached": "Höchstens {max} Tags pro Buchung.",
     "moreResults": "… und {n} weitere",
     "addSuggestionAria": "Tag „{name}“ hinzufügen",
-    "removeAria": "Tag „{name}“ entfernen"
+    "removeAria": "Tag „{name}“ entfernen",
+    "saveFailed": "Tag konnte nicht gespeichert werden.",
+    "deleteFailed": "Tag konnte nicht gelöscht werden."
   },
   "selection": {
     "toolbar": "Mehrfachauswahl",
@@ -340,15 +365,21 @@
     "removeTagShort": "Tag −",
     "removeTagTitle": "Tags entfernen",
     "delete": "Buchungen löschen",
+    "start": "Auswählen",
     "deleteConfirm": "{n} Buchungen löschen?",
+    "deleteConfirmOne": "1 Buchung löschen?",
     "noTagsToRemove": "Die markierten Buchungen haben keine Tags.",
     "queuedOffline": "Änderung wird synchronisiert, sobald du wieder online bist.",
-    "failed": "Sammeländerung fehlgeschlagen. ",
+    "failed": "Sammeländerung fehlgeschlagen.",
     "applied": {
       "set_category": "{n} Buchungen aktualisiert",
+      "set_categoryOne": "1 Buchung aktualisiert",
       "add_tags": "{n} Buchungen aktualisiert",
+      "add_tagsOne": "1 Buchung aktualisiert",
       "remove_tags": "{n} Buchungen aktualisiert",
-      "delete": "{n} Buchungen gelöscht"
+      "remove_tagsOne": "1 Buchung aktualisiert",
+      "delete": "{n} Buchungen gelöscht",
+      "deleteOne": "1 Buchung gelöscht"
     }
   },
   "tx": {
@@ -359,7 +390,7 @@
     "amount": "Betrag ({symbol})",
     "date": "Datum",
     "category": "Kategorie",
-    "notes": "Notizen",
+    "notes": "Beschreibung",
     "notesPlaceholder": "z. B. Supermarkt",
     "tags": "Tags",
     "saveExpense": "Ausgabe speichern",
@@ -370,21 +401,14 @@
     "selectAria": "{name}, {amount}",
     "tagFilterAria": "Buchungen mit dem Tag {name} anzeigen",
     "notFound": "Buchung wurde nicht gefunden.",
-    "amountDateRequired": "Gib Betrag und Datum ein.",
     "errAmount": "Gib einen Betrag ein.",
     "errDate": "Wähle ein Datum.",
     "errCategory": "Wähle eine Kategorie.",
     "saved": "Buchung gespeichert.",
     "updated": "Buchung aktualisiert.",
-    "discardTitle": "Eingaben verwerfen?",
-    "discardMessage": "Deine Eingaben in dieser Buchung gehen verloren.",
-    "discardConfirm": "Verwerfen",
-    "keepEditing": "Weiter bearbeiten",
     "saveFailed": "Buchung konnte nicht gespeichert werden.",
     "saveInvalid": "Prüf Betrag, Datum und Kategorie.",
-    "saveServerError": "Server nicht erreichbar. Versuch es später noch einmal.",
     "deleteFailed": "Buchung konnte nicht gelöscht werden.",
-    "deleteServerError": "Server nicht erreichbar. Versuch es später noch einmal.",
     "queuedOffline": "Offline gespeichert. Wird synchronisiert, sobald du wieder online bist.",
     "emptyMonth": "Keine Buchungen in diesem Monat.",
     "emptyMonthHint": "Tippe auf <strong>+</strong>, um eine hinzuzufügen.",
@@ -409,6 +433,8 @@
     "rangeTo": "Bis",
     "endAfterStart": "Enddatum muss nach Startdatum liegen.",
     "rangeLabel": "Zeitraum",
+    "prevPeriod": "Vorheriger Zeitraum",
+    "nextPeriod": "Nächster Zeitraum",
     "pickPeriod": "Zeitraum wählen",
     "income": "Einnahmen",
     "expenses": "Ausgaben",
@@ -474,15 +500,16 @@
     "avgQuarter": "Ø Quartal",
     "avgYear": "Ø Jahr",
     "avgPeriod": "Ø Zeitraum",
-    "perMonth": "⌀ {from} → ⌀ {to} pro Monat",
+    "perMonth": "Ø {from} → Ø {to} pro Monat",
     "statusUnder": "unter Ø",
     "statusOn": "auf Ø",
     "statusOver": "über Ø",
     "perCategory": "Pro Kategorie",
     "colCategory": "Kategorie",
-    "colCurrent": "Aktuell",
-    "colStatus": "Status",
-    "basis": "Tag {day} von {total} · Basis: letzte 12 Monate"
+    "colExpected": "Erwartet",
+    "soFar": "bisher {amount}",
+    "basis": "Tag {day} von {total} · Basis: letzte {months} Monate",
+    "basisOne": "Tag {day} von {total} · Basis: letzter Monat"
   },
   "importExport": {
     "export": "Als CSV exportieren",
@@ -491,10 +518,12 @@
     "exampleFilename": "pocketlog-beispiel.csv",
     "exportFailed": "Export fehlgeschlagen",
     "importing": "Wird importiert",
+    "importedOne": "1 Buchung importiert",
     "imported": "{n} Buchungen importiert",
-    "skipped": "{n} übersprungen",
+    "skippedOne": "1 Zeile übersprungen",
+    "skipped": "{n} Zeilen übersprungen",
+    "dedupedOne": "1 Duplikat",
     "deduped": "{n} Duplikate",
-    "errorRows": "{n} Zeilen übersprungen",
     "importFailed": "Import fehlgeschlagen – Verbindung prüfen",
     "rowLabel": "Zeile {row}: {msg}",
     "moreErrors": "+{n} weitere",
@@ -513,7 +542,7 @@
   },
   "backup": {
     "title": "Backup",
-    "hint": "Sichert alle Daten dieses Kontos als JSON-Datei – Buchungen, Kategorien, Tags, Ziele, Budgets, Daueraufträge und Einstellungen. Die Wiederherstellung ist nur in einem leeren Konto möglich.",
+    "hint": "Sichert alle Daten dieses Kontos als JSON-Datei – Buchungen, Kategorien, Tags, Ziele, Budgets, wiederkehrende Buchungen und Einstellungen. Die Wiederherstellung ist nur in einem leeren Konto möglich.",
     "export": "Backup erstellen",
     "restore": "Backup wiederherstellen…",
     "restoring": "Wird wiederhergestellt …",
@@ -567,19 +596,19 @@
     "cacheClear": "Cache leeren",
     "cacheHint": "Verwirft den API-Cache und nicht synchronisierte Änderungen. Server-Daten bleiben unverändert.",
     "dataDelete": "Daten löschen…",
-    "dataHint": "Entfernt Buchungen, Kategorien oder beides serverseitig. Aktion lässt sich nicht rückgängig machen.",
+    "dataHint": "Löscht wahlweise nur die Buchungen oder alle Daten dieses Kontos. Das lässt sich nicht rückgängig machen.",
     "cacheConfirmTitle": "Cache wirklich leeren?",
     "cacheCleared": "Cache geleert.",
-    "cacheFailed": "Cache konnte nicht geleert werden: ",
+    "cacheFailed": "Cache konnte nicht geleert werden.",
     "cacheUnsynced": "Möglicherweise nicht synchronisierte Änderungen gehen dabei verloren.",
     "cacheUnsyncedN": "{n} noch nicht synchronisierte Änderungen gehen dabei verloren.",
     "cacheRefetch": "App-Daten werden beim nächsten Laden neu geholt.",
     "resetTitle": "Daten wirklich löschen?",
     "resetBody": "Diese Aktion entfernt Daten dauerhaft vom Server und lässt sich nicht rückgängig machen.",
-    "resetAllIncludes": "Buchungen, Kategorien, Tags, Ziele und wiederkehrende Buchungen werden gelöscht.",
+    "resetAllIncludes": "„Alle Daten löschen“ entfernt Buchungen, Kategorien, Tags, Ziele, Budgets und wiederkehrende Buchungen.",
     "deleteAll": "Alle Daten löschen",
     "deleteTxOnly": "Nur Buchungen löschen",
-    "deleteFailed": "Löschen fehlgeschlagen: ",
+    "deleteFailed": "Löschen fehlgeschlagen.",
     "allDeleted": "Alle Daten gelöscht.",
     "txDeleted": "Alle Buchungen gelöscht."
   },
@@ -638,12 +667,11 @@
   "sync": {
     "synced": "Gespeichert",
     "syncing": "Wird synchronisiert",
-    "saving": "Änderungen werden gespeichert",
     "label": "Synchronisieren – {status}",
     "offlineSaving": "Offline – Änderungen werden gespeichert",
     "failed": "Synchronisation fehlgeschlagen – Verbindung prüfen",
-    "oneFailed": "1 Buchung konnte nicht gespeichert werden.",
-    "manyFailed": "{n} Buchungen konnten nicht gespeichert werden.",
+    "oneSent": "1 Änderung synchronisiert.",
+    "manySent": "{n} Änderungen synchronisiert.",
     "recoverTitle": "Nicht synchronisiert",
     "recoverOne": "1 Änderung konnte nicht gespeichert werden.",
     "recoverMany": "{n} Änderungen konnten nicht gespeichert werden.",
@@ -664,7 +692,7 @@
       "category": "Kategorie",
       "goal": "Ziel",
       "budget": "Budget",
-      "recurring": "Dauerauftrag",
+      "recurring": "Wiederkehrende Buchung",
       "tag": "Tag",
       "settings": "Einstellungen",
       "other": "Änderung"

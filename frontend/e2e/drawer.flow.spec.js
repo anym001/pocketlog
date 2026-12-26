@@ -221,3 +221,44 @@ test('on a phone, the drawer fills the screen at every level', async ({ page }) 
   await page.evaluate(() => window.drawerBack());
   await expect(page.locator('#drawer .drawer-head')).toBeVisible();
 });
+
+// Sidebar: panels that are slid away must not stay in the tab order — Tab
+// used to walk through every hidden settings page, scrolling the sidebar.
+test('hidden drawer panels are out of the tab order, focus follows navigation', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await loginViaApi(page.context());
+  await bootIntoApp(page);
+  const drawerState = () =>
+    page.evaluate(() => ({
+      panel: document.activeElement.closest('.drawer-panel')?.id ?? null,
+      scroll: document.querySelector('.drawer-content').scrollLeft,
+    }));
+
+  await page.locator('#dpMain .drawer-nav-item').first().focus();
+  const seen = new Set();
+  for (let i = 0; i < 25; i++) {
+    const { panel, scroll } = await drawerState();
+    expect(scroll).toBe(0);
+    if (panel) seen.add(panel);
+    await page.keyboard.press('Tab');
+  }
+  expect([...seen]).toEqual(['dpMain']);
+
+  // Entering a level by keyboard moves focus into it, going back returns it
+  // to the row that opened it.
+  const settings = page.locator('#dpMain .drawer-nav-item[data-args=\'["dpSettings"]\']');
+  await settings.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#dpSettings .drawer-back-btn')).toBeFocused();
+  expect((await drawerState()).scroll).toBe(0);
+  await page.keyboard.press('Enter');
+  await expect(settings).toBeFocused();
+
+  // A collapsed sidebar is off screen as a whole.
+  await page.evaluate(() => window.toggleSidebar());
+  expect(await page.evaluate(() => document.getElementById('drawer').inert)).toBe(true);
+  await page.evaluate(() => window.toggleSidebar());
+  expect(await page.evaluate(() => document.getElementById('drawer').inert)).toBe(false);
+});

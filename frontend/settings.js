@@ -48,13 +48,17 @@ function openTagModal(name) {
     title.textContent = tr('tags.newTitle');
     deleteBtn.style.display = 'none';
   }
+  clearFieldErrors('tagModalOverlay');
   document.getElementById('tagModalOverlay').classList.add('open');
   document.body.style.overflow = 'hidden';
   focusOnOpen(document.getElementById('tagModalOverlay'), 'tagEditName', 200);
   trapFocusIn(document.querySelector('#tagModalOverlay .modal'), 'tag');
+  guardForm('tag', 'tagModalOverlay');
 }
 
-function closeTagModal() {
+async function closeTagModal({ force = false } = {}) {
+  if (!force && formIsDirty('tag') && !(await confirmDiscard())) return;
+  releaseFormGuard('tag');
   document.getElementById('tagModalOverlay').classList.remove('open');
   document.body.style.overflow = '';
   appState.tagEdit.name = null;
@@ -64,12 +68,13 @@ function closeTagModal() {
 
 async function saveTagEdit() {
   const newName = document.getElementById('tagEditName').value.trim();
-  if (!newName) {
-    toast(tr('common.nameRequired'), 'error');
+  if (
+    showFieldErrors('tagModalOverlay', [!newName && ['tagEditName', tr('common.nameRequired')]])
+  ) {
     return;
   }
   if (appState.tagEdit.name && newName === appState.tagEdit.name) {
-    closeTagModal();
+    await closeTagModal({ force: true });
     return;
   }
   const oldName = appState.tagEdit.name;
@@ -77,7 +82,7 @@ async function saveTagEdit() {
     const result = oldName
       ? await api('PUT', `/tags/${encodeURIComponent(oldName)}`, { new_name: newName })
       : await api('POST', '/tags', { name: newName });
-    closeTagModal();
+    await closeTagModal({ force: true });
     if (
       _handleQueuedWrite(result, () => _applyTagLocally(oldName ? 'PUT' : 'POST', oldName, newName))
     )
@@ -89,7 +94,7 @@ async function saveTagEdit() {
     if (e.message && e.message.includes('409')) {
       toast(tr('tags.exists'), 'error');
     } else {
-      toast(tr('tx.saveFailed') + e.message, 'error');
+      toastWriteError(e, 'tags.saveFailed');
     }
   }
 }
@@ -105,13 +110,13 @@ async function deleteTagEdit() {
   const oldName = appState.tagEdit.name;
   try {
     const result = await api('DELETE', `/tags/${encodeURIComponent(oldName)}`);
-    closeTagModal();
+    await closeTagModal({ force: true });
     if (_handleQueuedWrite(result, () => _applyTagLocally('DELETE', oldName))) return;
     await loadTags();
     renderTagList();
     await loadAndRender();
   } catch (e) {
-    toast(tr('tx.deleteFailed') + e.message, 'error');
+    toastWriteError(e, 'tags.deleteFailed');
   }
 }
 
@@ -187,7 +192,64 @@ function setSyncAria(status) {
   if (live) live.textContent = status;
 }
 
-async function syncNow() {
+// Sends the waiting writes and refreshes the view. Runs once at a time: the
+// button, `online`, the boot and returning to the app can all ask for it.
+// `quiet` is for passes nobody asked for: no toast about a missing connection,
+// the grey dot says it.
+function syncNow({ quiet = false } = {}) {
+  const sync = appState.sync;
+  clearTimeout(sync.retryTimer);
+  if (!quiet) sync.retries = 0;
+  // Asking during a quiet pass makes it a normal one.
+  sync.quiet = quiet && (!sync.running || sync.quiet);
+  if (!sync.running) {
+    sync.running = _syncPass().finally(() => {
+      sync.running = null;
+    });
+  }
+  return sync.running;
+}
+
+// Writes left over from an earlier visit: sent when the app opens (after the
+// server confirmed the session) and when the user comes back to it. iOS has no
+// Background Sync, and `online` only fires if the connection returns while the
+// app is open.
+async function syncWaitingWrites() {
+  if (!appState.boot.sessionConfirmed || !window.PocketLogOutbox) return;
+  if (!(await window.PocketLogOutbox.count())) {
+    // Nothing waits, but the badge says so: another tab has sent it meanwhile.
+    if (document.getElementById('syncBadge').hidden) return;
+    appState.sync.handedOff = true;
+  }
+  appState.sync.retries = 0;
+  await syncNow({ quiet: true });
+}
+
+// After a pause the connection is often dead for a few seconds more, so an
+// unfinished pass is repeated a few times — not forever, an airplane-mode
+// phone would keep trying for nothing. The next return to the app starts over.
+const SYNC_RETRY_DELAYS_MS = [3000, 10000, 30000];
+
+function _retrySyncLater() {
+  const sync = appState.sync;
+  if (navigator.onLine === false) return; // `online` will tell
+  if (sync.retries >= SYNC_RETRY_DELAYS_MS.length) return;
+  sync.retryTimer = setTimeout(() => {
+    if (document.visibilityState === 'visible') syncNow({ quiet: true });
+  }, SYNC_RETRY_DELAYS_MS[sync.retries++]);
+}
+
+// What a replay did, told once the server has answered: the waiting writes were
+// made earlier, often in a previous visit, so their arrival needs a word. Shared
+// by the page's own pass and the worker's (SYNC_DONE).
+function toastSyncResult(sent, failed) {
+  if (sent > 0) toast(sent === 1 ? tr('sync.oneSent') : tr('sync.manySent', { n: sent }));
+  if (failed > 0) {
+    toast(failed === 1 ? tr('sync.recoverOne') : tr('sync.recoverMany', { n: failed }), 'error');
+  }
+}
+
+async function _syncPass() {
   const btn = document.getElementById('syncBtn');
   const dot = document.getElementById('syncDot');
 
@@ -198,18 +260,24 @@ async function syncNow() {
 
   let flushed = 0;
   let failed = 0;
+  let interrupted = false;
+  let busy = false;
   let networkErr = navigator.onLine === false;
 
-  if (!networkErr && window.PocketLogOutbox) {
+  const drain = async () => {
+    if (networkErr || !window.PocketLogOutbox) return;
     try {
       const r = await window.PocketLogOutbox.drain(API);
-      flushed = r.ok;
-      failed = r.failed;
+      flushed += r.ok;
+      failed += r.failed;
+      interrupted = !!r.interrupted;
+      busy = !!r.busy;
     } catch (e) {
       networkErr = true;
       console.error('Sync (drain) failed:', e);
     }
-  }
+  };
+  await drain();
 
   if (!networkErr) {
     try {
@@ -220,6 +288,12 @@ async function syncNow() {
       console.error('Sync (health) failed:', e);
     }
   }
+  // `online` often fires a moment before the network really works: the replay
+  // broke off, yet the server answers now. Go again once, or the writes would
+  // wait for the next sync.
+  if (interrupted) await drain();
+  // Before any early return below: a pass that broke off has sent some, too.
+  toastSyncResult(flushed, failed);
 
   if (!networkErr && appState.boot.authPending) {
     // The server answers again: confirm the instant start's session now
@@ -232,6 +306,15 @@ async function syncNow() {
 
   const remaining = window.PocketLogOutbox ? await window.PocketLogOutbox.count() : 0;
   dot.classList.remove('syncing');
+  if (remaining > 0) _retrySyncLater();
+
+  if (busy && remaining > 0) {
+    // Another tab or the worker is sending them; the result comes in with
+    // SYNC_DONE or the next pass.
+    appState.sync.handedOff = true;
+    await updateSyncBadge();
+    return;
+  }
 
   if (networkErr) {
     // Offline is its own state (grey dot, cloud-slash glyph): the writes
@@ -241,7 +324,7 @@ async function syncNow() {
     setSyncBadge(remaining);
     const msg = tr('sync.offlineSaving');
     setSyncAria(msg);
-    toast(msg, 'error');
+    if (!appState.sync.quiet) toast(msg, 'error');
     return;
   }
   if (remaining > 0) {
@@ -250,17 +333,15 @@ async function syncNow() {
     setSyncBadge(remaining);
     const msg = tr('sync.failed');
     setSyncAria(msg);
-    toast(msg, 'error');
+    if (!appState.sync.quiet) toast(msg, 'error');
     return;
   }
 
+  appState.sync.retries = 0;
   setSyncBadge(0);
   setSyncAria(tr('sync.synced'));
-  if (failed > 0) {
-    const msg = failed === 1 ? tr('sync.oneFailed') : tr('sync.manyFailed', { n: failed });
-    toast(msg, 'error');
-  }
-  if (flushed > 0 || failed > 0) {
+  if (flushed > 0 || failed > 0 || busy || appState.sync.handedOff) {
+    appState.sync.handedOff = false;
     await refreshDomainAfterSync();
   } else {
     await loadAndRender();
@@ -451,6 +532,7 @@ async function retryFailedSync() {
   if (!window.PocketLogOutbox) return;
   const n = await window.PocketLogOutbox.requeueFailed();
   if (n > 0) updateSyncBadge();
+  await appState.sync.running; // a pass under way would not see them
   await syncNow();
   await updateFailedNotice();
 }
@@ -605,37 +687,31 @@ async function reconcileSettingsFromServer() {
 async function updateSyncBadge() {
   const btn = document.getElementById('syncBtn');
   const dot = document.getElementById('syncDot');
-  if (appState.boot.authPending) {
-    // Instant start without a confirmed session: the screen shows the last
-    // synced state and writes are blocked — the offline look says so.
-    const pending = window.PocketLogOutbox ? await window.PocketLogOutbox.count() : 0;
+  const pending = window.PocketLogOutbox ? await window.PocketLogOutbox.count() : 0;
+  // Waiting writes mean "not on the server" whatever navigator.onLine claims
+  // (iOS reports online in airplane mode), so they alone rule out the ✓.
+  const waiting = pending > 0 || navigator.onLine === false;
+  if (appState.boot.authPending || waiting) {
     btn.classList.add('error');
     dot.classList.remove('error');
     dot.classList.add('offline');
     setSyncBadge(pending);
-    setSyncAria(tr('sync.unconfirmed'));
+    // Instant start without a confirmed session: the screen shows the last
+    // synced state and writes are blocked — say that instead.
+    setSyncAria(tr(appState.boot.authPending ? 'sync.unconfirmed' : 'sync.offlineSaving'));
     return;
   }
-  if (!window.PocketLogOutbox) {
-    btn.classList.remove('error');
-    dot.classList.remove('error', 'offline');
-    setSyncBadge(0);
-    setSyncAria(tr('sync.synced'));
-    return;
-  }
-  const pending = await window.PocketLogOutbox.count();
-  if (pending > 0) {
-    setSyncBadge(pending);
-    setSyncAria(tr('sync.saving'));
-  } else {
-    btn.classList.remove('error');
-    dot.classList.remove('error', 'offline');
-    setSyncBadge(0);
-    setSyncAria(tr('sync.synced'));
-  }
+  btn.classList.remove('error');
+  dot.classList.remove('error', 'offline');
+  setSyncBadge(0);
+  setSyncAria(tr('sync.synced'));
 }
 
+window.addEventListener('offline', () => updateSyncBadge());
 window.addEventListener('online', () => syncNow());
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') syncWaitingWrites();
+});
 
 // Desktop / Magic-Keyboard shortcuts. Cmd (macOS / iPad) and Ctrl
 // (Windows / Linux) are treated alike. Arrow keys for month
@@ -705,11 +781,16 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   // The three editors the FAB opens on their views (goals / budgets /
-  // recurring). The category modal above can stack on top of them.
+  // recurring) and the account dialogs. The category modal above can stack on
+  // top of the editors.
   for (const [id, close] of [
     ['goalModalOverlay', closeGoalModal],
     ['budgetModalOverlay', closeBudgetModal],
     ['recurringModalOverlay', closeRecurringModal],
+    ['pwModalOverlay', closePwModal],
+    ['adminCreateUserOverlay', closeAdminCreateUserModal],
+    ['adminResetPwOverlay', closeAdminResetPwModal],
+    ['apiKeyFormOverlay', closeApiKeyModal],
   ]) {
     if (document.getElementById(id).classList.contains('open')) {
       close();
@@ -720,24 +801,23 @@ document.addEventListener('keydown', (e) => {
     closeModal();
     return;
   }
+  // Never act from under an open modal the branches above don't own (the new
+  // API key is shown only once, so Esc must not take it away).
+  if (document.querySelector('.modal-overlay.open')) return;
   if (document.getElementById('drawer').classList.contains('open')) {
     closeDrawer();
     return;
   }
-  // Split view (≥768 px): Esc closes the settings detail in the content
-  // pane — never from under an open modal the branches above don't own.
-  if (!document.querySelector('.modal-overlay.open')) _closeSettingsDetail({ focusItem: true });
+  // Split view (≥768 px): Esc closes the settings detail in the content pane.
+  _closeSettingsDetail({ focusItem: true });
 });
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('message', (ev) => {
     if (ev.data?.type === 'SYNC_DONE') {
-      const failed = ev.data.failed || 0;
-      if (failed > 0) {
-        const msg = failed === 1 ? tr('sync.oneFailed') : tr('sync.manyFailed', { n: failed });
-        toast(msg, 'error');
-      }
+      toastSyncResult(ev.data.ok || 0, ev.data.failed || 0);
       refreshDomainAfterSync();
+      updateSyncBadge();
       updateFailedNotice();
     }
   });
@@ -1138,16 +1218,12 @@ function openApiKeyModal() {
   document.getElementById('apiKeyName').value = '';
   document.getElementById('apiKeyScope').value = 'import';
   document.getElementById('apiKeyFormError').hidden = true;
-  document.getElementById('apiKeyFormOverlay').classList.add('open');
-  document.body.style.overflow = 'hidden';
-  document.getElementById('apiKeyName').focus();
+  openModalShell('apiKey', 'apiKeyFormOverlay', 'apiKeyName');
 }
 
-function closeApiKeyModal() {
-  document.getElementById('apiKeyFormOverlay').classList.remove('open');
-  if (!document.getElementById('drawer').classList.contains('open')) {
-    document.body.style.overflow = '';
-  }
+async function closeApiKeyModal({ force = false } = {}) {
+  if (!force && formIsDirty('apiKey') && !(await confirmDiscard())) return;
+  closeModalShell('apiKey', 'apiKeyFormOverlay');
 }
 
 async function submitApiKey() {
@@ -1169,10 +1245,9 @@ async function submitApiKey() {
 
   try {
     const result = await api('POST', '/api-keys', { name, scopes });
-    closeApiKeyModal();
+    await closeApiKeyModal({ force: true });
     document.getElementById('apiKeyCreatedValue').textContent = result.key;
-    document.getElementById('apiKeyCreatedOverlay').classList.add('open');
-    document.body.style.overflow = 'hidden';
+    openModalShell('apiKeyCreated', 'apiKeyCreatedOverlay', 'apiKeyCopyBtn');
     await loadApiKeys();
   } catch (e) {
     errEl.textContent = tr('common.actionFailed');
@@ -1181,10 +1256,7 @@ async function submitApiKey() {
 }
 
 function closeApiKeyCreatedModal() {
-  document.getElementById('apiKeyCreatedOverlay').classList.remove('open');
-  if (!document.getElementById('drawer').classList.contains('open')) {
-    document.body.style.overflow = '';
-  }
+  closeModalShell('apiKeyCreated', 'apiKeyCreatedOverlay');
 }
 
 async function copyApiKey() {
@@ -1241,7 +1313,7 @@ async function _runReset(path, successMsg) {
     await loadAndRender();
     toast(successMsg, 'ok');
   } catch (e) {
-    toast(tr('admin.deleteFailed') + e.message, 'error');
+    toastWriteError(e, 'admin.deleteFailed');
   }
 }
 
@@ -1301,7 +1373,8 @@ async function confirmClearAppCache() {
     await loadAndRender();
     toast(tr('admin.cacheCleared'), 'ok');
   } catch (e) {
-    toast(tr('admin.cacheFailed') + e.message, 'error');
+    console.warn('cache clear failed', e);
+    toast(tr('admin.cacheFailed'), 'error');
   }
 }
 
@@ -1547,15 +1620,11 @@ function openChangePasswordModal() {
   document.getElementById('pwModalNew').value = '';
   document.getElementById('pwModalConfirm').value = '';
   _setAuthError('pwModalError', '');
-  document.getElementById('pwModalOverlay').classList.add('open');
-  document.body.style.overflow = 'hidden';
-  focusOnOpen(document.getElementById('pwModalOverlay'), 'pwModalCurrent', 50);
+  openModalShell('pw', 'pwModalOverlay', 'pwModalCurrent');
 }
-function closePwModal() {
-  document.getElementById('pwModalOverlay').classList.remove('open');
-  if (!document.getElementById('drawer').classList.contains('open')) {
-    document.body.style.overflow = '';
-  }
+async function closePwModal({ force = false } = {}) {
+  if (!force && formIsDirty('pw') && !(await confirmDiscard())) return;
+  closeModalShell('pw', 'pwModalOverlay');
 }
 async function submitChangePassword() {
   _setAuthError('pwModalError', '');
@@ -1596,7 +1665,7 @@ async function submitChangePassword() {
       _setAuthError('pwModalError', pe || tr('pwd.changeFailed'));
       return;
     }
-    closePwModal();
+    await closePwModal({ force: true });
     // Other sessions are killed server-side — this one stays active.
     // Toast is confirmation only.
     toast(tr('pwd.changed'), 'ok');
@@ -1683,15 +1752,11 @@ function openAdminCreateUserModal() {
   document.getElementById('adminCreateUsername').value = '';
   document.getElementById('adminCreatePassword').value = '';
   _setAuthError('adminCreateError', '');
-  document.getElementById('adminCreateUserOverlay').classList.add('open');
-  document.body.style.overflow = 'hidden';
-  focusOnOpen(document.getElementById('adminCreateUserOverlay'), 'adminCreateUsername', 50);
+  openModalShell('createUser', 'adminCreateUserOverlay', 'adminCreateUsername');
 }
-function closeAdminCreateUserModal() {
-  document.getElementById('adminCreateUserOverlay').classList.remove('open');
-  if (!document.getElementById('drawer').classList.contains('open')) {
-    document.body.style.overflow = '';
-  }
+async function closeAdminCreateUserModal({ force = false } = {}) {
+  if (!force && formIsDirty('createUser') && !(await confirmDiscard())) return;
+  closeModalShell('createUser', 'adminCreateUserOverlay');
 }
 async function submitAdminCreateUser() {
   _setAuthError('adminCreateError', '');
@@ -1713,7 +1778,7 @@ async function submitAdminCreateUser() {
       _setAuthError('adminCreateError', pe || tr('users.createFailed'));
       return;
     }
-    closeAdminCreateUserModal();
+    await closeAdminCreateUserModal({ force: true });
     await loadAdminUsers();
     toast(tr('users.created'), 'ok');
   } catch (e) {
@@ -1729,15 +1794,11 @@ function openAdminResetPwModal(userId) {
     : '';
   document.getElementById('adminResetPwInput').value = '';
   _setAuthError('adminResetPwError', '');
-  document.getElementById('adminResetPwOverlay').classList.add('open');
-  document.body.style.overflow = 'hidden';
-  focusOnOpen(document.getElementById('adminResetPwOverlay'), 'adminResetPwInput', 50);
+  openModalShell('resetPw', 'adminResetPwOverlay', 'adminResetPwInput');
 }
-function closeAdminResetPwModal() {
-  document.getElementById('adminResetPwOverlay').classList.remove('open');
-  if (!document.getElementById('drawer').classList.contains('open')) {
-    document.body.style.overflow = '';
-  }
+async function closeAdminResetPwModal({ force = false } = {}) {
+  if (!force && formIsDirty('resetPw') && !(await confirmDiscard())) return;
+  closeModalShell('resetPw', 'adminResetPwOverlay');
 }
 async function submitAdminResetPassword() {
   _setAuthError('adminResetPwError', '');
@@ -1761,7 +1822,7 @@ async function submitAdminResetPassword() {
       _setAuthError('adminResetPwError', pe || tr('users.resetFailed'));
       return;
     }
-    closeAdminResetPwModal();
+    await closeAdminResetPwModal({ force: true });
     await loadAdminUsers();
     toast(tr('users.reset'), 'ok');
   } catch (e) {

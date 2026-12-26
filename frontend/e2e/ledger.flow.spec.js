@@ -6,7 +6,7 @@
 // therefore filed it under today, the list reloaded the month you were still
 // looking at, and the app reported "saved" while nothing appeared.
 const { test, expect } = require('@playwright/test');
-const { loginViaApi, bootIntoApp, chooseCategory } = require('./helpers');
+const { loginViaApi, bootIntoApp, chooseCategory, pickAnyCategory } = require('./helpers');
 
 const TAB_WALK = 60;
 
@@ -35,6 +35,7 @@ test('a booking added while browsing an earlier month lands in that month', asyn
   });
   await expect(page.locator('#inputDate')).toHaveValue(today);
   await page.fill('#inputAmount', '7');
+  await pickAnyCategory(page, 'transaction');
   await page.fill('#inputDesc', TODAY_DESC);
   await page.click('#submitBtn');
   await expect(page.locator('#modalOverlay')).not.toHaveClass(/open/);

@@ -24,7 +24,7 @@
 //      reachable — works the same way, and its staged selection reaches the
 //      marked rows on „Ubernehmen".
 const { test, expect } = require('@playwright/test');
-const { loginViaApi, bootIntoApp, expectNoRawKeys } = require('./helpers');
+const { loginViaApi, bootIntoApp, expectNoRawKeys, pickAnyCategory } = require('./helpers');
 
 const RUN = Date.now();
 // Deliberately unlikely to collide with the seeded tags, and unlikely to be
@@ -105,6 +105,7 @@ test('booking form: chips are the selection, search reaches every tag, create wo
 
   // 6: the tags survive the save.
   await page.fill('#inputAmount', '3,50');
+  await pickAnyCategory(page, 'transaction');
   await page.fill('#inputDesc', TX_DESC);
   await page.click('#submitBtn');
   await expect(page.locator('#modalOverlay')).not.toHaveClass(/open/);

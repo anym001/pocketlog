@@ -472,7 +472,8 @@ async function _loadBootData(me, { fromCache } = {}) {
   } else {
     showPanel(loadDefaultView(), { keepDrawer: true });
   }
-  updateSyncBadge();
+  // Shows what is still waiting from an earlier visit, then sends it.
+  updateSyncBadge().then(syncWaitingWrites);
   updateFailedNotice();
   reconcileSettingsFromServer();
   // Toast the "N transactions auto-added" notice once per session if

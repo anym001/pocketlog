@@ -256,7 +256,7 @@
           </div>
           <label class="auth-remember">
             <input type="checkbox" id="loginRemember" />
-            <span data-i18n="auth.rememberMe">Eingeloggt bleiben</span>
+            <span data-i18n="auth.rememberMe">Angemeldet bleiben</span>
           </label>
           <p class="auth-error" id="loginError" hidden role="alert"></p>
           <button type="submit" class="submit-btn" id="loginSubmit" data-i18n="auth.loginSubmit">Anmelden</button>
@@ -302,11 +302,13 @@
             <input
               type="password"
               id="setupPassword"
+              aria-describedby="setupPasswordHint"
               autocomplete="new-password"
               minlength="12"
               maxlength="128"
               required
             />
+            <p class="form-hint" id="setupPasswordHint" data-i18n="pwd.rules">Mindestens 12 Zeichen, mit Groß- und Kleinbuchstaben, Zahl und Sonderzeichen.</p>
           </div>
           <div class="form-group">
             <label for="setupPasswordConfirm" data-i18n="auth.passwordRepeat">Passwort wiederholen</label>
@@ -338,11 +340,13 @@
             <input
               type="password"
               id="forcePwNew"
+              aria-describedby="forcePwNewHint"
               autocomplete="new-password"
               minlength="12"
               maxlength="128"
               required
             />
+            <p class="form-hint" id="forcePwNewHint" data-i18n="pwd.rules">Mindestens 12 Zeichen, mit Groß- und Kleinbuchstaben, Zahl und Sonderzeichen.</p>
           </div>
           <div class="form-group">
             <label for="forcePwConfirm" data-i18n="auth.newPasswordRepeat">Neues Passwort wiederholen</label>
@@ -387,32 +391,32 @@
           <!-- Tile colour = group (DESIGN_CONVENTIONS.md → Icons in the UI):
                record (accent) · plan (green) · analyse (blue) · settings (neutral). -->
           <nav class="drawer-nav" style="--sep-left: calc(var(--nav-icon-size) + var(--space-12) + var(--space-16))">
-            <button class="drawer-nav-item" data-panel="categories" data-action="showPanel" data-args='["categories"]' style="--nav-icon-bg: var(--accent)">
+            <button class="drawer-nav-item" data-panel="categories" data-action="showPanel" data-args='["categories"]'>
               <span class="drawer-nav-icon-wrap" aria-hidden="true"><svg class="ui-icon"><use href="#icon-squares-four" /></svg></span>
               <span class="drawer-nav-label" data-i18n="nav.categories">Kategorienübersicht</span>
             </button>
-            <button class="drawer-nav-item" data-panel="transactions" data-action="showPanel" data-args='["transactions"]' style="--nav-icon-bg: var(--accent)">
+            <button class="drawer-nav-item" data-panel="transactions" data-action="showPanel" data-args='["transactions"]'>
               <span class="drawer-nav-icon-wrap" aria-hidden="true"><svg class="ui-icon"><use href="#icon-receipt" /></svg></span>
               <span class="drawer-nav-label" data-i18n="nav.transactions">Buchungsübersicht</span>
             </button>
-            <button class="drawer-nav-item" data-panel="goals" data-action="showPanel" data-args='["goals"]' style="--nav-icon-bg: var(--green)">
+            <button class="drawer-nav-item" data-panel="goals" data-action="showPanel" data-args='["goals"]'>
               <span class="drawer-nav-icon-wrap" aria-hidden="true"><svg class="ui-icon"><use href="#icon-target" /></svg></span>
               <span class="drawer-nav-label" data-i18n="nav.goals">Ziele</span>
             </button>
-            <button class="drawer-nav-item" data-panel="budgets" data-action="showPanel" data-args='["budgets"]' style="--nav-icon-bg: var(--green)">
+            <button class="drawer-nav-item" data-panel="budgets" data-action="showPanel" data-args='["budgets"]'>
               <span class="drawer-nav-icon-wrap" aria-hidden="true"><svg class="ui-icon"><use href="#icon-gauge" /></svg></span>
               <span class="drawer-nav-label" data-i18n="nav.budgets">Budgets</span>
             </button>
-            <button class="drawer-nav-item" data-panel="recurring" data-action="showPanel" data-args='["recurring"]' style="--nav-icon-bg: var(--green)">
+            <button class="drawer-nav-item" data-panel="recurring" data-action="showPanel" data-args='["recurring"]'>
               <span class="drawer-nav-icon-wrap" aria-hidden="true"><svg class="ui-icon"><use href="#icon-arrows-clockwise" /></svg></span>
               <span class="drawer-nav-label" data-i18n="nav.recurring">Wiederkehrend</span>
             </button>
-            <button class="drawer-nav-item" data-action="drawerNav" data-args='["dpReports"]' style="--nav-icon-bg: var(--blue)">
+            <button class="drawer-nav-item" data-action="drawerNav" data-args='["dpReports"]'>
               <span class="drawer-nav-icon-wrap" aria-hidden="true"><svg class="ui-icon"><use href="#icon-chart-bar" /></svg></span>
               <span class="drawer-nav-label" data-i18n="nav.reports">Auswertungen</span>
               <span class="drawer-nav-chevron" aria-hidden="true"><svg class="ui-icon"><use href="#icon-chevron-right" /></svg></span>
             </button>
-            <button class="drawer-nav-item" data-action="drawerNav" data-args='["dpSettings"]' style="--nav-icon-bg: var(--text3)">
+            <button class="drawer-nav-item" data-action="drawerNav" data-args='["dpSettings"]'>
               <span class="drawer-nav-icon-wrap" aria-hidden="true"><svg class="ui-icon"><use href="#icon-gear" /></svg></span>
               <span class="drawer-nav-label" data-i18n="nav.settings">Einstellungen</span>
               <span class="drawer-nav-chevron" aria-hidden="true"><svg class="ui-icon"><use href="#icon-chevron-right" /></svg></span>
@@ -737,8 +741,8 @@
               <button class="drawer-nav-item is-destructive" data-action="openResetModal" data-i18n="admin.dataDelete">Daten löschen…</button>
             </div>
             <p class="settings-footnote" data-i18n="admin.dataHint">
-              Entfernt Buchungen, Kategorien oder beides serverseitig. Aktion lässt sich nicht
-              rückgängig machen.
+              Löscht wahlweise nur die Buchungen oder alle Daten dieses Kontos. Das lässt sich
+              nicht rückgängig machen.
             </p>
           </div>
         </div>
@@ -1002,6 +1006,8 @@
          .report-head (title + range subtitle) in the same spot and style. -->
     <div class="view-head" id="viewHead">
       <h2 class="view-title" id="viewTitle" data-i18n="nav.transactions">Buchungsübersicht</h2>
+      <!-- Visible way into multi-select, next to the long press. -->
+      <button type="button" class="text-btn" id="selectBtn" data-action="enterSelectionMode" data-i18n="selection.start" hidden>Auswählen</button>
     </div>
 
     <!-- SUMMARY -->
@@ -1023,6 +1029,16 @@
 
     <!-- SEARCH PANEL -->
     <div class="panel" id="panel-search">
+      <!-- What the list below holds: hits, totals, and the period a
+           drill-down covers (_renderSearchHead in ledger.js). -->
+      <div class="search-head">
+        <div class="search-head-text" role="status">
+          <p class="search-head-scope" id="searchScope" hidden></p>
+          <p id="searchCount"></p>
+        </div>
+        <button type="button" class="text-btn" id="searchAllBtn" data-action="searchAllMonths" data-i18n="search.showAll" hidden>Alle Monate</button>
+        <button type="button" class="text-btn" id="searchSelectBtn" data-action="enterSelectionMode" data-i18n="selection.start" hidden>Auswählen</button>
+      </div>
       <div id="searchResultsList"></div>
     </div>
 
@@ -1046,24 +1062,24 @@
           <button role="tab" type="button" aria-selected="false" data-kind="custom" data-action="setRangeKind" data-args='["custom"]' data-i18n="reports.rangeCustom">Eigen</button>
         </div>
         <div class="range-stepper" id="rangeStepper">
-          <button type="button" data-action="shiftRange" data-args="[-1]" aria-label="Zurück" data-i18n-attr="aria-label:common.back">
+          <button type="button" data-action="shiftRange" data-args="[-1]" aria-label="Vorheriger Zeitraum" data-i18n-attr="aria-label:reports.prevPeriod">
             <svg class="ui-icon" aria-hidden="true"><use href="#icon-chevron-left" /></svg>
           </button>
           <button type="button" class="range-stepper-label" id="rangeStepperLabel" data-action="toggleRangePicker" aria-haspopup="dialog" aria-expanded="false" aria-controls="rangePicker">
             <span id="rangeStepperLabelText"></span>
             <svg class="ui-icon month-label-chevron" aria-hidden="true"><use href="#icon-chevron-down" /></svg>
           </button>
-          <button type="button" data-action="shiftRange" data-args="[1]" aria-label="Vor" data-i18n-attr="aria-label:header.nextMonth">
+          <button type="button" data-action="shiftRange" data-args="[1]" aria-label="Nächster Zeitraum" data-i18n-attr="aria-label:reports.nextPeriod">
             <svg class="ui-icon" aria-hidden="true"><use href="#icon-chevron-right" /></svg>
           </button>
           <!-- Period jump popover (month grid / year grid), reuses .month-picker. -->
           <div class="month-picker" id="rangePicker" role="dialog" aria-label="Zeitraum wählen" data-i18n-attr="aria-label:reports.pickPeriod" hidden>
             <div class="month-picker-year">
-              <button type="button" class="mp-step" data-action="stepRangePicker" data-args="[-1]" aria-label="Zurück" data-i18n-attr="aria-label:common.back">
+              <button type="button" class="mp-step" data-action="stepRangePicker" data-args="[-1]" aria-label="Vorheriges Jahr" data-i18n-attr="aria-label:header.prevYear">
                 <svg class="ui-icon" aria-hidden="true"><use href="#icon-chevron-left" /></svg>
               </button>
               <span class="mp-year" id="rangePickerYearLabel" aria-live="polite"></span>
-              <button type="button" class="mp-step" data-action="stepRangePicker" data-args="[1]" aria-label="Vor" data-i18n-attr="aria-label:header.nextMonth">
+              <button type="button" class="mp-step" data-action="stepRangePicker" data-args="[1]" aria-label="Nächstes Jahr" data-i18n-attr="aria-label:header.nextYear">
                 <svg class="ui-icon" aria-hidden="true"><use href="#icon-chevron-right" /></svg>
               </button>
             </div>
@@ -1190,7 +1206,7 @@
             <button class="type-btn in" data-action="setType" data-args='["in", "@el"]' data-i18n="tx.income">Einnahme</button>
           </div>
           <div class="form-group">
-            <label id="lblAmount">Betrag (€)</label>
+            <label id="lblAmount" for="inputAmount">Betrag (€)</label>
             <!-- type="text" so iOS honours inputmode="decimal" and shows
                  the full decimal keypad (with the comma key on de_DE
                  locale). type="number" overrides inputmode on iOS Safari
@@ -1206,21 +1222,15 @@
               pattern="[0-9]*[.,]?[0-9]{0,2}"
               autocomplete="off"
               enterkeyhint="done"
-              aria-describedby="errAmount"
               data-action-blur="normalizeAmountInput"
-              data-action-input="clearBookingFieldError" data-args='["inputAmount"]'
             />
-            <p class="field-error" id="errAmount" role="alert" hidden></p>
           </div>
           <div class="form-group">
-            <label data-i18n="tx.date">Datum</label>
+            <label for="inputDate" data-i18n="tx.date">Datum</label>
             <input
               type="date"
               id="inputDate"
-              aria-describedby="errDate"
-              data-action-change="clearBookingFieldError" data-args='["inputDate"]'
             />
-            <p class="field-error" id="errDate" role="alert" hidden></p>
           </div>
           <div class="form-group">
             <label id="catSearchLabel" for="catSearch" data-i18n="tx.category">Kategorie</label>
@@ -1250,10 +1260,9 @@
                  accent, so nothing is listed twice. -->
             <div class="cat-suggestions" id="catSuggestions" role="group" aria-labelledby="catSearchLabel"></div>
             <p class="cat-chooser-hint" id="catSuggestionsHint" role="status" hidden></p>
-            <p class="field-error" id="errCat" role="alert" hidden></p>
           </div>
           <div class="form-group">
-            <label data-i18n="tx.notes">Notizen</label>
+            <label for="inputDesc" data-i18n="tx.notes">Beschreibung</label>
             <input type="text" id="inputDesc" placeholder="z.B. Supermarkt" data-i18n-attr="placeholder:tx.notesPlaceholder" />
           </div>
           <div class="form-group">
@@ -1314,7 +1323,7 @@
         </div>
         <div class="modal-body">
           <div class="form-group">
-            <label data-i18n="tags.name">Name</label>
+            <label for="tagEditName" data-i18n="tags.name">Name</label>
             <input type="text" id="tagEditName" maxlength="64" />
           </div>
         </div>
@@ -1439,26 +1448,27 @@
         </div>
         <div class="modal-body">
           <div class="form-group">
-            <label data-i18n="categories.name">Name</label>
+            <label for="catEditName" data-i18n="categories.name">Name</label>
             <input type="text" id="catEditName" maxlength="100" />
           </div>
           <div class="form-group">
-            <label data-i18n="categories.icon">Icon</label>
+            <label id="catEditIconLabel" for="catEditIconBtn" data-i18n="categories.icon">Icon</label>
             <button
               type="button"
               class="icon-trigger"
               id="catEditIconBtn"
+              aria-labelledby="catEditIconLabel catEditIconText"
               data-action="openIconPicker"
               aria-haspopup="dialog"
             >
               <span class="icon-trigger-glyph" id="catEditIconPreview" aria-hidden="true"></span>
-              <span class="icon-trigger-label" data-i18n="categories.iconChange">Icon ändern</span>
+              <span class="icon-trigger-label" id="catEditIconText" data-i18n="categories.iconChange">Icon ändern</span>
               <svg class="ui-icon" aria-hidden="true"><use href="#icon-chevron-right" /></svg>
             </button>
           </div>
           <div class="form-group">
-            <label data-i18n="categories.color">Farbe</label>
-            <div class="color-swatches" id="catEditColors"></div>
+            <span class="form-label" id="catEditColorsLabel" data-i18n="categories.color">Farbe</span>
+            <div class="color-swatches" id="catEditColors" role="group" aria-labelledby="catEditColorsLabel"></div>
           </div>
         </div>
         <div class="modal-footer">
@@ -1486,15 +1496,25 @@
         </div>
         <div class="modal-body">
           <div class="form-group">
-            <label data-i18n="goals.name">Name</label>
+            <label for="goalEditName" data-i18n="goals.name">Name</label>
             <input type="text" id="goalEditName" maxlength="100" />
           </div>
           <div class="form-group">
-            <label data-i18n="goals.direction">Art</label>
+            <label for="goalEditDirection" data-i18n="goals.direction">Art</label>
             <div class="select-wrap">
               <select id="goalEditDirection" data-action-change="onGoalDirectionChange">
                 <option value="save_up" data-i18n="goals.directionSaveUp">Sparen</option>
                 <option value="pay_down" data-i18n="goals.directionPayDown">Schulden abbauen</option>
+              </select>
+              <svg class="ui-icon select-chevron" aria-hidden="true"><use href="#icon-chevron-down" /></svg>
+            </div>
+          </div>
+          <div class="form-group" id="goalCountedTypeGroup">
+            <label for="goalEditCountedType" data-i18n="goals.countedType">Als gespart zählen</label>
+            <div class="select-wrap">
+              <select id="goalEditCountedType" data-action-change="onGoalDirectionChange">
+                <option value="in" data-i18n="goals.countedIn">Einnahmen der Kategorie</option>
+                <option value="out" data-i18n="goals.countedOut">Ausgaben der Kategorie</option>
               </select>
               <svg class="ui-icon select-chevron" aria-hidden="true"><use href="#icon-chevron-down" /></svg>
             </div>
@@ -1529,20 +1549,20 @@
             <p class="cat-chooser-hint" id="goalCatSuggestionsHint" role="status" hidden></p>
           </div>
           <div class="form-group">
-            <label id="goalInitialLabel" data-i18n="goals.initialAmount">Startbetrag</label>
+            <label id="goalInitialLabel" data-i18n="goals.initialAmount" for="goalEditInitial">Startbetrag</label>
             <input type="text" class="amount-input" id="goalEditInitial" placeholder="0,00" inputmode="decimal" pattern="[0-9]*[.,]?[0-9]{0,2}" autocomplete="off" />
           </div>
           <div class="form-group">
-            <label id="goalTargetLabel" data-i18n="goals.targetAmount">Zielbetrag</label>
+            <label id="goalTargetLabel" data-i18n="goals.targetAmount" for="goalEditTarget">Zielbetrag</label>
             <input type="text" class="amount-input" id="goalEditTarget" placeholder="0,00" inputmode="decimal" pattern="[0-9]*[.,]?[0-9]{0,2}" autocomplete="off" />
           </div>
           <div class="form-group">
-            <label data-i18n="goals.startDate">Startdatum</label>
+            <label for="goalEditStartDate" data-i18n="goals.startDate">Startdatum</label>
             <input type="date" id="goalEditStartDate" />
           </div>
           <div class="form-group">
-            <label data-i18n="goals.color">Farbe</label>
-            <div class="color-swatches" id="goalEditColors"></div>
+            <span class="form-label" id="goalEditColorsLabel" data-i18n="goals.color">Farbe</span>
+            <div class="color-swatches" id="goalEditColors" role="group" aria-labelledby="goalEditColorsLabel"></div>
           </div>
         </div>
         <div class="modal-footer">
@@ -1599,11 +1619,11 @@
             <p class="cat-chooser-hint" id="budgetCatSuggestionsHint" role="status" hidden></p>
           </div>
           <div class="form-group">
-            <label data-i18n="budget.amount">Limit</label>
+            <label for="budgetEditAmount" data-i18n="budget.amount">Limit</label>
             <input type="text" class="amount-input" id="budgetEditAmount" placeholder="0,00" inputmode="decimal" pattern="[0-9]*[.,]?[0-9]{0,2}" autocomplete="off" />
           </div>
           <div class="form-group">
-            <label data-i18n="budget.frequency">Zeitraum</label>
+            <label for="budgetEditFrequency" data-i18n="budget.frequency">Zeitraum</label>
             <div class="select-wrap">
               <select id="budgetEditFrequency">
                 <option value="monthly" data-i18n="budget.freqMonthly">Monatlich</option>
@@ -1643,11 +1663,11 @@
             <input type="checkbox" class="switch" id="recEditActive" data-action-change="_refreshRecurringPreview" />
           </div>
           <div class="form-group">
-            <label data-i18n="recurring.name">Bezeichnung</label>
+            <label for="recEditName" data-i18n="recurring.name">Bezeichnung</label>
             <input type="text" id="recEditName" maxlength="100" />
           </div>
           <div class="form-group">
-            <label data-i18n="recurring.type">Typ</label>
+            <label for="recEditType" data-i18n="recurring.type">Typ</label>
             <div class="select-wrap">
               <select id="recEditType" data-action-change="onRecurringTypeChange">
                 <option value="out" data-i18n="recurring.typeExpense">Ausgabe</option>
@@ -1657,7 +1677,7 @@
             </div>
           </div>
           <div class="form-group">
-            <label data-i18n="recurring.amount">Betrag</label>
+            <label for="recEditAmount" data-i18n="recurring.amount">Betrag</label>
             <input type="text" class="amount-input" id="recEditAmount" placeholder="0,00" inputmode="decimal" pattern="[0-9]*[.,]?[0-9]{0,2}" autocomplete="off" />
           </div>
           <div class="form-group">
@@ -1690,15 +1710,15 @@
             <p class="cat-chooser-hint" id="recCatSuggestionsHint" role="status" hidden></p>
           </div>
           <div class="form-group">
-            <label data-i18n="recurring.description">Beschreibung</label>
+            <label for="recEditDescription" data-i18n="recurring.description">Beschreibung</label>
             <input type="text" id="recEditDescription" maxlength="255" placeholder="z. B. Wohnungsmiete" data-i18n-attr="placeholder:recurring.descriptionPlaceholder" />
           </div>
           <div class="form-group">
-            <label data-i18n="recurring.interval">Intervall</label>
+            <label id="recEditIntervalLabel" for="recEditInterval" data-i18n="recurring.interval">Intervall</label>
             <div class="rec-interval-row">
               <input type="number" id="recEditInterval" min="1" max="365" value="1" data-action-input="_refreshRecurringPreview" />
               <div class="select-wrap">
-                <select id="recEditFrequency" data-action-change="_refreshRecurringPreview">
+                <select id="recEditFrequency" aria-labelledby="recEditIntervalLabel" data-action-change="_refreshRecurringPreview">
                   <option value="daily" data-i18n="recurring.unit.day">Tag(e)</option>
                   <option value="weekly" data-i18n="recurring.unit.week">Woche(n)</option>
                   <option value="monthly" selected data-i18n="recurring.unit.month">Monat(e)</option>
@@ -1710,12 +1730,12 @@
             </div>
           </div>
           <div class="form-group">
-            <label data-i18n="recurring.startDate">Startdatum</label>
+            <label for="recEditStartDate" data-i18n="recurring.startDate">Startdatum</label>
             <input type="date" id="recEditStartDate" data-action-change="_refreshRecurringPreview" />
-            <p class="form-hint" id="recEditStatusHint" hidden></p>
+            <p class="form-hint" id="recEditStatusHint" role="status" hidden></p>
           </div>
           <div class="form-group">
-            <label data-i18n="recurring.validity">Gültigkeit</label>
+            <span class="form-label" data-i18n="recurring.validity">Gültigkeit</span>
             <div class="segmented" role="tablist" aria-label="Gültigkeit" data-i18n-attr="aria-label:recurring.validity" id="recValidityTabs">
               <button role="tab" type="button" aria-selected="true" data-kind="unlimited" data-action="setRecurringValidity" data-args='["unlimited"]' data-i18n="recurring.validityUnlimited">Unbegrenzt</button>
               <button role="tab" type="button" aria-selected="false" data-kind="date" data-action="setRecurringValidity" data-args='["date"]' data-i18n="recurring.validityDate">Enddatum</button>
@@ -1723,12 +1743,12 @@
             </div>
           </div>
           <div class="form-group" id="recEditEndDateGroup" hidden>
-            <label data-i18n="recurring.endDate">Enddatum</label>
+            <label for="recEditEndDate" data-i18n="recurring.endDate">Enddatum</label>
             <input type="date" id="recEditEndDate" data-action-change="_refreshRecurringPreview" />
           </div>
           <div class="form-group" id="recEditMaxGroup" hidden>
-            <label data-i18n="recurring.maxOccurrences">Maximale Anzahl</label>
-            <input type="number" id="recEditMaxOccurrences" min="1" max="10000" />
+            <label for="recEditMaxOccurrences" data-i18n="recurring.maxOccurrences">Maximale Anzahl</label>
+            <input type="number" id="recEditMaxOccurrences" min="1" max="10000" data-action-input="_refreshRecurringPreview" />
           </div>
           <div class="form-group">
             <label id="recTagSearchLabel" for="recTagSearch" data-i18n="tx.tags">Tags</label>
@@ -1763,9 +1783,9 @@
                described by the status hint above (#recEditStatusHint),
                which carries the localized next-run / paused line. -->
           <div class="form-group" id="recEditSkipsGroup" hidden>
-            <button type="button" class="submit-btn" id="recSkipNextBtn" aria-describedby="recEditStatusHint" data-action="skipNextRecurringOccurrence" data-i18n="recurring.skipNext">Nächste Buchung überspringen</button>
-            <label class="recurring-skips-heading" data-i18n="recurring.skipsHeading">Übersprungene Buchungen</label>
-            <ul class="recurring-skip-list" id="recEditSkipsList"></ul>
+            <button type="button" class="submit-btn is-secondary" id="recSkipNextBtn" aria-describedby="recEditStatusHint" data-action="skipNextRecurringOccurrence" data-i18n="recurring.skipNext">Nächste Buchung überspringen</button>
+            <span class="form-label recurring-skips-heading" id="recEditSkipsLabel" data-i18n="recurring.skipsHeading">Übersprungene Buchungen</span>
+            <ul class="recurring-skip-list" id="recEditSkipsList" aria-labelledby="recEditSkipsLabel"></ul>
           </div>
         </div>
         <div class="modal-footer">
@@ -1833,7 +1853,8 @@
             machen.
           </p>
           <p class="confirm-msg" data-i18n="admin.resetAllIncludes">
-            Buchungen, Kategorien, Tags, Ziele und wiederkehrende Buchungen werden gelöscht.
+            „Alle Daten löschen“ entfernt Buchungen, Kategorien, Tags, Ziele, Budgets und
+            wiederkehrende Buchungen.
           </p>
         </div>
         <div class="modal-footer">
@@ -1864,7 +1885,7 @@
         </div>
         <div class="modal-body">
           <div class="form-group">
-            <label data-i18n="account.currentPassword">Aktuelles Passwort</label>
+            <label for="pwModalCurrent" data-i18n="account.currentPassword">Aktuelles Passwort</label>
             <input
               type="password"
               id="pwModalCurrent"
@@ -1872,17 +1893,19 @@
             />
           </div>
           <div class="form-group">
-            <label data-i18n="auth.newPassword">Neues Passwort</label>
+            <label for="pwModalNew" data-i18n="auth.newPassword">Neues Passwort</label>
             <input
               type="password"
               id="pwModalNew"
+              aria-describedby="pwModalNewHint"
               autocomplete="new-password"
               minlength="12"
               maxlength="128"
             />
+            <p class="form-hint" id="pwModalNewHint" data-i18n="pwd.rules">Mindestens 12 Zeichen, mit Groß- und Kleinbuchstaben, Zahl und Sonderzeichen.</p>
           </div>
           <div class="form-group">
-            <label data-i18n="auth.newPasswordRepeat">Neues Passwort wiederholen</label>
+            <label for="pwModalConfirm" data-i18n="auth.newPasswordRepeat">Neues Passwort wiederholen</label>
             <input
               type="password"
               id="pwModalConfirm"
@@ -1910,7 +1933,7 @@
         </div>
         <div class="modal-body">
           <div class="form-group">
-            <label data-i18n="users.username">Benutzername</label>
+            <label for="adminCreateUsername" data-i18n="users.username">Benutzername</label>
             <input
               type="text"
               id="adminCreateUsername"
@@ -1921,14 +1944,16 @@
             />
           </div>
           <div class="form-group">
-            <label data-i18n="users.startPassword">Startpasswort</label>
+            <label for="adminCreatePassword" data-i18n="users.startPassword">Startpasswort</label>
             <input
               type="password"
               id="adminCreatePassword"
+              aria-describedby="adminCreatePasswordHint"
               autocomplete="new-password"
               minlength="12"
               maxlength="128"
             />
+            <p class="form-hint" id="adminCreatePasswordHint" data-i18n="pwd.rules">Mindestens 12 Zeichen, mit Groß- und Kleinbuchstaben, Zahl und Sonderzeichen.</p>
           </div>
           <p class="confirm-msg" data-i18n="users.mustChangeHint">
             Der Benutzer muss sich beim ersten Login ein eigenes Passwort vergeben.
@@ -1953,14 +1978,16 @@
         <div class="modal-body">
           <p class="confirm-msg" id="adminResetPwIntro"></p>
           <div class="form-group">
-            <label data-i18n="auth.newPassword">Neues Passwort</label>
+            <label for="adminResetPwInput" data-i18n="auth.newPassword">Neues Passwort</label>
             <input
               type="password"
               id="adminResetPwInput"
+              aria-describedby="adminResetPwInputHint"
               autocomplete="new-password"
               minlength="12"
               maxlength="128"
             />
+            <p class="form-hint" id="adminResetPwInputHint" data-i18n="pwd.rules">Mindestens 12 Zeichen, mit Groß- und Kleinbuchstaben, Zahl und Sonderzeichen.</p>
           </div>
           <p class="confirm-msg" data-i18n="users.resetMustChangeHint">
             Der Benutzer muss das Passwort beim nächsten Login erneut ändern.
@@ -2016,8 +2043,9 @@
       </div>
     </div>
 
-    <!-- API KEY: ANZEIGEN (einmalig) -->
-    <div class="modal-overlay" id="apiKeyCreatedOverlay" data-action="closeOnBackdrop" data-args='["@event", "closeApiKeyCreatedModal"]'>
+    <!-- API KEY: ANZEIGEN (einmalig). No backdrop dismiss: a stray tap would
+         lose a key that is never shown again. -->
+    <div class="modal-overlay" id="apiKeyCreatedOverlay">
       <div class="modal" role="dialog" aria-modal="true" aria-labelledby="apiKeyCreatedTitle">
         <div class="modal-header">
           <button class="modal-cancel-btn" data-action="closeApiKeyCreatedModal" aria-label="Schließen" data-i18n-attr="aria-label:common.close">
@@ -2032,7 +2060,7 @@
           <div class="form-group">
             <div class="api-key-display">
               <code id="apiKeyCreatedValue" class="api-key-value"></code>
-              <button class="icon-btn" data-action="copyApiKey" aria-label="Kopieren" data-i18n-attr="aria-label:apiKeys.created.copy">
+              <button class="icon-btn" id="apiKeyCopyBtn" data-action="copyApiKey" aria-label="Kopieren" data-i18n-attr="aria-label:apiKeys.created.copy">
                 <svg class="ui-icon" aria-hidden="true"><use href="#icon-copy" /></svg>
               </button>
             </div>

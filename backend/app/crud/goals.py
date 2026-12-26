@@ -25,7 +25,9 @@ def list_goals(db: Session, user_id: int) -> list[models.Goal]:
 def create_goal(db: Session, user_id: int, payload: schemas.GoalCreate) -> models.Goal:
     if not _owned_category_exists(db, user_id, payload.category_id):
         raise exceptions.CategoryNotFoundError()
-    goal = models.Goal(user_id=user_id, **payload.model_dump())
+    values = payload.model_dump()
+    values["counted_type"] = values["counted_type"] or "in"
+    goal = models.Goal(user_id=user_id, **values)
     db.add(goal)
     try:
         db.commit()
@@ -47,7 +49,14 @@ def update_goal(
         return None
     if not _owned_category_exists(db, user_id, payload.category_id):
         raise exceptions.CategoryNotFoundError()
-    for k, v in payload.model_dump().items():
+    values = payload.model_dump()
+    if values["counted_type"] is None:
+        # A client unaware of the field must not reset the user's choice. A
+        # debt turned into a savings goal has none yet.
+        values["counted_type"] = (
+            goal.counted_type if goal.direction == "save_up" else "in"
+        )
+    for k, v in values.items():
         setattr(goal, k, v)
     try:
         db.commit()

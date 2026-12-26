@@ -6,10 +6,13 @@
 - **Tags** — free-form labels per transaction; rename or delete centrally
 - **Goals** — savings targets and debt tracker in one: link a goal to a category and
   PocketLog calculates your progress automatically from that category's transactions.
+  For savings you choose what counts: the category's income (money moved in) or its
+  expenses (a transfer to the savings account booked as an expense).
   Goals are tracked separately and do not affect your balance
 - **Budgets** — per-category spending caps: set a limit per category over a monthly,
   quarterly, or yearly period and PocketLog shows how much of it you've used in the
-  current period, with the bar turning red once you go over. Calculated automatically
+  current period. Budgets over their limit and those above 80 % move to the top; each
+  card links to the bookings behind it. Calculated automatically
   from that category's expenses; budgets do not affect your balance, and a category
   can have both a goal and a budget
 - **Recurring transactions** — define rules for transactions that repeat (rent,
@@ -22,10 +25,12 @@
   A small icon marks auto-booked transactions in the list; a notification reports
   how many were added since the last visit
 - **Reports & Charts** — monthly/yearly overview, category and tag reports, trend view,
-  a detail analysis of one category or tag over any period, and forecast
+  a detail analysis of one category or tag over any period, and a forecast that adds
+  what the past twelve months usually brought on the remaining days
 - **Bulk actions** — select multiple transactions at once to reassign a category, add or
   remove tags, or delete them in one step
-- **Search** — full-text, category, and tag filtering in the transaction list
+- **Search** — full-text, amount, category, and tag filtering in the transaction list,
+  with the number of hits and their total
 - **CSV Import / Export** — UTF-8 or CP1252, max. 5 MB; export all transactions as
   semicolon-delimited CSV. Import is also available over the API for automated
   workflows (see [API Access](api.md)), with duplicate rows skipped on

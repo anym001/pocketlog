@@ -92,6 +92,8 @@ const SHELL_OPTIONAL = [
   '/fonts/dm-sans-latin-ext.woff2',
   '/fonts/dm-serif-display-latin.woff2',
   '/fonts/dm-serif-display-latin-ext.woff2',
+  '/fonts/dm-serif-display-tabular.woff2',
+  '/fonts/dm-sans-tabular.woff2',
 ];
 
 // HTML shell + app code (styles.css, every app script from core.js to
@@ -475,6 +477,11 @@ function fetchWriteWithTimeout(request) {
 }
 
 async function handleWrite(request) {
+  // An outbox replay is queued already and keeps its place until it went
+  // through, so its failure is passed on instead of queueing a second copy.
+  if (request.headers.get(self.PocketLogOutbox.REPLAY_HEADER)) {
+    return fetchWriteWithTimeout(request);
+  }
   try {
     return await fetchWriteWithTimeout(request);
   } catch (e) {
@@ -557,12 +564,15 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('sync', (event) => {
   if (event.tag === 'pocketlog-outbox') {
     event.waitUntil(
-      self.PocketLogOutbox.drain('/api').then(({ ok, failed }) => {
+      self.PocketLogOutbox.drain('/api').then(({ ok, failed, interrupted, busy }) => {
         if (ok > 0 || failed > 0) {
           self.clients.matchAll({ includeUncontrolled: true, type: 'window' }).then((clients) => {
             clients.forEach((c) => c.postMessage({ type: 'SYNC_DONE', ok, failed }));
           });
         }
+        // A rejected sync makes the browser try again later by itself — also
+        // while a page is replaying (busy), in case that one breaks off.
+        if (interrupted || busy) throw new Error('outbox replay interrupted');
       }),
     );
   }
