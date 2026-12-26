@@ -191,6 +191,21 @@ test('a new rule announces what saving books, and ends as "Beendet"', async ({ p
   await expect(card).not.toContainText('Pausiert');
 });
 
+// setOffline reaches the page and its service worker one after the other, and
+// writes go out through the worker. /api/health is never cached, so asking for
+// it shows which side of the switch the worker is on.
+const workerOnline = (page, online) =>
+  expect
+    .poll(() =>
+      page.evaluate(() =>
+        fetch('/api/health').then(
+          (r) => r.ok,
+          () => false,
+        ),
+      ),
+    )
+    .toBe(online);
+
 test('offline: a new rule shows at once and the header stops claiming "saved"', async ({
   page,
   context,
@@ -203,18 +218,26 @@ test('offline: a new rule shows at once and the header stops claiming "saved"', 
 
   await context.setOffline(true);
   await expect(dot).toHaveClass(/offline/);
+  await workerOnline(page, false);
 
   await page.evaluate(() => window.openRecurringModal());
   await page.fill('#recEditName', name);
   await page.fill('#recEditAmount', '7');
+  // Watched from before the save: the toast only stays for a few seconds.
+  const toastSeen = expect(page.locator('#toastHost')).toContainText('Offline gespeichert.');
   await page.evaluate(() => window.saveRecurringEdit());
+  await toastSeen;
   await overlayClosed(page, 'recurringModalOverlay');
-  await expect(page.locator('#toastHost')).toContainText('Offline gespeichert.');
   const card = page.locator('.recurring-card', { hasText: name });
   await expect(card).toContainText('Nächste: ');
   await expect(page.locator('#syncBadge')).toHaveText('1');
 
   await context.setOffline(false);
+  // The page syncs on its own. If it was faster than the worker, the write is
+  // still waiting, and the sync button sends it.
+  await workerOnline(page, true);
+  await expect(dot).not.toHaveClass(/syncing/);
+  if (await page.locator('#syncBadge').isVisible()) await page.click('#syncBtn');
   await expect
     .poll(
       () => page.evaluate((n) => appState.recurring.rules.find((r) => r.name === n)?.id ?? 0, name),
