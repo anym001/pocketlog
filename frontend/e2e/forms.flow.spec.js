@@ -266,3 +266,45 @@ test('offline: a new rule shows at once and the header stops claiming "saved"', 
   await expect(dot).not.toHaveClass(/offline/);
   await expect(page.locator('#syncBadge')).toBeHidden();
 });
+
+test('offline writes reach the server in order when the first replay fails', async ({
+  page,
+  context,
+}) => {
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+  // Without Background Sync, as on iOS: only the page replays, so nothing else
+  // gets the first write through behind the test's back.
+  const [worker] = context.serviceWorkers();
+  await worker.evaluate(() => delete ServiceWorkerRegistration.prototype.sync);
+  await setWorkerOnline(page, false);
+  await context.setOffline(true);
+  await workerOnline(page, false);
+  const names = [`First ${RUN}`, `Second ${RUN}`];
+  for (const name of names) {
+    await page.evaluate(() => window.openRecurringModal());
+    await page.fill('#recEditName', name);
+    await page.fill('#recEditAmount', '7');
+    await page.evaluate(() => window.saveRecurringEdit());
+    await overlayClosed(page, 'recurringModalOverlay');
+  }
+  await expect(page.locator('#syncBadge')).toHaveText('2');
+
+  // The connection comes back, but the first write to go out still fails.
+  await worker.evaluate(() => {
+    self.fetch = (...args) => {
+      if (args[0].method !== 'POST') return self._realFetch(...args);
+      self.fetch = self._realFetch;
+      return Promise.reject(new TypeError('offline'));
+    };
+  });
+  await context.setOffline(false);
+  await workerOnline(page, true);
+  await expect(page.locator('#syncDot')).not.toHaveClass(/syncing/);
+  if (await page.locator('#syncBadge').isVisible()) await page.click('#syncBtn');
+  await expect(page.locator('#syncBadge')).toBeHidden();
+
+  const rules = await page.evaluate(() => api('GET', '/recurring'));
+  const ids = names.map((n) => rules.filter((r) => r.name === n).map((r) => r.id));
+  expect(ids.map((x) => x.length)).toEqual([1, 1]);
+  expect(ids[0][0]).toBeLessThan(ids[1][0]);
+});

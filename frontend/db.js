@@ -149,6 +149,15 @@
     _csrfToken = typeof value === 'string' ? value : '';
   }
 
+  // Marks a request as a replay. The page's replays pass through the service
+  // worker, which would otherwise queue a failed one again: the copy lands
+  // behind younger entries, and its 202 reads as "saved" here (sw.js
+  // handleWrite).
+  const REPLAY_HEADER = 'X-Outbox-Replay';
+
+  // Replays the queued writes in order and stops at the first one that can't
+  // go through right now, so a later write never overtakes an earlier one.
+  // `interrupted` tells that the network, not the server, ended the pass.
   async function drain(apiBase) {
     const items = await all();
     // Every queued entry is a state-changing write, so each needs the CSRF
@@ -162,10 +171,11 @@
     }
     let ok = 0;
     let failed = 0;
+    let interrupted = false;
     for (const item of items) {
       let res;
       try {
-        const headers = {};
+        const headers = { [REPLAY_HEADER]: '1' };
         if (item.body) headers['Content-Type'] = 'application/json';
         if (_csrfToken) headers['X-CSRF-Token'] = _csrfToken;
         res = await fetch(apiBase + item.path, {
@@ -175,7 +185,8 @@
           body: item.body ? JSON.stringify(item.body) : undefined,
         });
       } catch (e) {
-        break; // offline / Netz weg
+        interrupted = true;
+        break; // offline
       }
       if (res.ok) {
         await remove(item.id);
@@ -199,7 +210,7 @@
         break; // 5xx: retry later
       }
     }
-    return { ok, failed };
+    return { ok, failed, interrupted };
   }
 
   global.PocketLogOutbox = {
@@ -215,5 +226,6 @@
     failedClear,
     requeueFailed,
     setCsrfToken,
+    REPLAY_HEADER,
   };
 })(self);

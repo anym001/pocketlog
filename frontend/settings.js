@@ -201,18 +201,22 @@ async function syncNow() {
 
   let flushed = 0;
   let failed = 0;
+  let interrupted = false;
   let networkErr = navigator.onLine === false;
 
-  if (!networkErr && window.PocketLogOutbox) {
+  const drain = async () => {
+    if (networkErr || !window.PocketLogOutbox) return;
     try {
       const r = await window.PocketLogOutbox.drain(API);
-      flushed = r.ok;
-      failed = r.failed;
+      flushed += r.ok;
+      failed += r.failed;
+      interrupted = !!r.interrupted;
     } catch (e) {
       networkErr = true;
       console.error('Sync (drain) failed:', e);
     }
-  }
+  };
+  await drain();
 
   if (!networkErr) {
     try {
@@ -223,6 +227,10 @@ async function syncNow() {
       console.error('Sync (health) failed:', e);
     }
   }
+  // `online` often fires a moment before the network really works: the replay
+  // broke off, yet the server answers now. Go again once, or the writes would
+  // wait for the next sync.
+  if (interrupted) await drain();
 
   if (!networkErr && appState.boot.authPending) {
     // The server answers again: confirm the instant start's session now
