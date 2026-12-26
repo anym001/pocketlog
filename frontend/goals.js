@@ -127,8 +127,11 @@ function _relayoutGoalTargets() {
   });
 }
 
-function _goalAmountValue(id) {
-  return parseAmount(document.getElementById(id).value);
+// `optional` fields show 0,00 as their placeholder and mean it: left empty,
+// they count as zero. NaN still marks input that isn't a number.
+function _goalAmountValue(id, { optional = false } = {}) {
+  const raw = document.getElementById(id).value.trim();
+  return optional && !raw ? 0 : parseAmount(raw);
 }
 
 // Categories that already carry a goal. `exceptId` keeps the goal being
@@ -264,8 +267,10 @@ async function saveGoalEdit() {
   const name = document.getElementById('goalEditName').value.trim();
   const direction = document.getElementById('goalEditDirection').value;
   const categoryId = catChooserValue('goal');
-  const initial = _goalAmountValue('goalEditInitial');
-  const target = _goalAmountValue('goalEditTarget');
+  // "Already saved" and "target remaining" are usually zero; the amount that
+  // defines the goal (target, or starting debt) has to be entered.
+  const initial = _goalAmountValue('goalEditInitial', { optional: direction === 'save_up' });
+  const target = _goalAmountValue('goalEditTarget', { optional: direction === 'pay_down' });
   const startDate = document.getElementById('goalEditStartDate').value;
   if (!name) {
     toast(tr('common.nameRequired'), 'error');

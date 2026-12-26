@@ -24,6 +24,10 @@ const EDITORS = [
   ['openRecurringModal', 'recurringModalOverlay', '#recEditName', 'Rent'],
   ['openCatModal', 'catModalOverlay', '#catEditName', 'Hobby'],
   ['openTagModal', 'tagModalOverlay', '#tagEditName', 'gift'],
+  ['openChangePasswordModal', 'pwModalOverlay', '#pwModalNew', 'long-enough-draft'],
+  ['openAdminCreateUserModal', 'adminCreateUserOverlay', '#adminCreateUsername', 'guest'],
+  ['openAdminResetPwModal', 'adminResetPwOverlay', '#adminResetPwInput', 'long-enough-draft'],
+  ['openApiKeyModal', 'apiKeyFormOverlay', '#apiKeyName', 'Importer'],
 ];
 
 for (const [open, overlay, field, value] of EDITORS) {
@@ -66,6 +70,62 @@ test('a tap beside the form asks before it discards', async ({ page }) => {
   await page.mouse.click(5, 5);
   await expect(dialog(page)).toBeVisible();
   await overlayOpen(page, 'budgetModalOverlay');
+});
+
+test('creating a key closes the form without asking and keeps the key on screen', async ({
+  page,
+}) => {
+  const name = `Key ${RUN}`;
+  await page.evaluate(() => window.openApiKeyModal());
+  await page.fill('#apiKeyName', name);
+  await page.click('#apiKeyFormOverlay .submit-btn');
+  await overlayOpen(page, 'apiKeyCreatedOverlay');
+  await overlayClosed(page, 'apiKeyFormOverlay');
+  await expect(dialog(page)).toHaveCount(0);
+  // Focus moves into the new dialog, and Esc must not take the only copy away.
+  await expect(page.locator('#apiKeyCopyBtn')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await overlayOpen(page, 'apiKeyCreatedOverlay');
+  await page.click('#apiKeyCreatedOverlay .submit-btn');
+  await overlayClosed(page, 'apiKeyCreatedOverlay');
+});
+
+test('a dialog opened from the menu leaves the menu its scroll lock', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => window.openDrawer());
+  await page.evaluate(() => window.openChangePasswordModal());
+  await overlayOpen(page, 'pwModalOverlay');
+  await page.keyboard.press('Escape');
+  await overlayClosed(page, 'pwModalOverlay');
+  await expect(page.locator('#drawer')).toHaveClass(/open/);
+  expect(await page.evaluate(() => document.body.style.overflow)).toBe('hidden');
+});
+
+test('goal: an amount left at its 0,00 placeholder counts as zero', async ({ page }) => {
+  for (const [direction, field, other] of [
+    ['save_up', '#goalEditTarget', '#goalEditInitial'],
+    ['pay_down', '#goalEditInitial', '#goalEditTarget'],
+  ]) {
+    const name = `Zero ${direction} ${RUN}`;
+    await page.evaluate(() => window.openGoalModal());
+    await modalSettled(page, 'goalModalOverlay');
+    await page.selectOption('#goalEditDirection', direction);
+    await page.fill('#goalEditName', name);
+
+    // The amount that defines the goal stays required.
+    await page.evaluate(() => window.saveGoalEdit());
+    await expect(page.locator('#toastHost .toast.error').last()).toBeVisible();
+    await overlayOpen(page, 'goalModalOverlay');
+
+    await expect(page.locator(other)).toHaveValue('');
+    await page.fill(field, '500');
+    await page.evaluate(() => window.saveGoalEdit());
+    await overlayClosed(page, 'goalModalOverlay');
+    const goal = await page.evaluate((n) => appState.goals.list.find((g) => g.name === n), name);
+    const zero = direction === 'save_up' ? goal.initial_amount : goal.target_amount;
+    expect(Number(zero)).toBe(0);
+    await page.evaluate((id) => api('DELETE', `/goals/${id}`), goal.id);
+  }
 });
 
 test('a dot typed as the decimal mark is not a hundredfold amount', async ({ page }) => {

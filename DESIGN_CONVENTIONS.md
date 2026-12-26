@@ -574,10 +574,14 @@ bottom bar** (primary actions). A single-page PWA needs nothing more.
 - **Closing an edited form asks first.** The ✕, the backdrop and Esc all run
   the editor's one close function, which asks "Discard your changes?" when
   the form differs from how it opened. Untouched (or restored) forms close
-  without a question. Applies to every editor for the user's own records:
-  booking, goal, budget, recurring rule, category, tag. Pattern and code
-  shape: `guardForm` in `core.js` (`openModalShell` calls it). Callers that
-  close after persisting pass `force: true`.
+  without a question. Applies to every form in a modal: booking, goal,
+  budget, recurring rule, category, tag, password, user and API key. Pattern
+  and code shape: `guardForm` in `core.js` (`openModalShell` calls it).
+  Callers that close after persisting pass `force: true`.
+- **An amount that may be zero is optional.** The placeholder reads 0,00, so
+  leaving the field empty means zero ("already saved" of a savings goal,
+  "target remaining" of a debt). Only the amount that defines the record is
+  required.
 - **A refused write says what failed and what helps** — "Goal could not be
   saved. Try again later." Always through `toastWriteError(e, key)`; never
   append `e.message`. Known causes (duplicate name, category taken) keep

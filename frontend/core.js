@@ -1468,14 +1468,15 @@ function confirmDiscard() {
   });
 }
 
-// Shared open/close tail for the edit modals (goals, budgets, recurring).
+// Shared open/close tail for the form modals (goals, budgets, recurring,
+// password, users, API keys).
 // openModalShell: call AFTER the modal's fields are populated — it records the
 // previously focused element, reveals the overlay, locks body scroll, moves
 // focus to the first field once the open transition starts, and arms the Tab
 // focus-trap. closeModalShell reverses it. `key` is the focus-trap/restore
 // bucket, `overlayId` the .modal-overlay element, `focusId` the field to focus
-// on open; `extra` goes to guardForm. Per-modal state resets (e.g. editingId) stay in the caller. (Named
-// *Shell to avoid colliding with booking.js's own openModal/closeModal, which
+// on open; `extra` goes to guardForm. Per-modal state resets (e.g. editingId)
+// stay in the caller. (Named *Shell to avoid colliding with booking.js's own openModal/closeModal, which
 // share this global script scope.)
 function openModalShell(key, overlayId, focusId, extra) {
   rememberModalFocus(key);
@@ -1489,7 +1490,10 @@ function openModalShell(key, overlayId, focusId, extra) {
 function closeModalShell(key, overlayId) {
   releaseFormGuard(key);
   document.getElementById(overlayId).classList.remove('open');
-  document.body.style.overflow = '';
+  // Opened from the drawer: the scroll lock is still the drawer's.
+  if (!document.getElementById('drawer').classList.contains('open')) {
+    document.body.style.overflow = '';
+  }
   releaseFocusTrap(key);
   restoreModalFocus(key);
 }
