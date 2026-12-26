@@ -564,14 +564,15 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('sync', (event) => {
   if (event.tag === 'pocketlog-outbox') {
     event.waitUntil(
-      self.PocketLogOutbox.drain('/api').then(({ ok, failed, interrupted }) => {
+      self.PocketLogOutbox.drain('/api').then(({ ok, failed, interrupted, busy }) => {
         if (ok > 0 || failed > 0) {
           self.clients.matchAll({ includeUncontrolled: true, type: 'window' }).then((clients) => {
             clients.forEach((c) => c.postMessage({ type: 'SYNC_DONE', ok, failed }));
           });
         }
-        // A rejected sync makes the browser try again later by itself.
-        if (interrupted) throw new Error('outbox replay interrupted');
+        // A rejected sync makes the browser try again later by itself — also
+        // while a page is replaying (busy), in case that one breaks off.
+        if (interrupted || busy) throw new Error('outbox replay interrupted');
       }),
     );
   }

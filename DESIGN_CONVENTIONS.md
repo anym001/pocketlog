@@ -590,6 +590,10 @@ bottom bar** (primary actions). A single-page PWA needs nothing more.
 - **A write queued offline is confirmed** by `_handleQueuedWrite`: the change
   shows in the list, a toast says it is saved offline, the sync dot turns
   grey.
+- **Waiting writes are sent without asking** when the app opens or comes back
+  to the foreground. A sync nobody asked for stays quiet: only the dot moves,
+  no toast about the missing connection. A write the server refuses is
+  reported either way.
 
 ## Search Fields
 

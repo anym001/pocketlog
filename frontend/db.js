@@ -158,7 +158,25 @@
   // Replays the queued writes in order and stops at the first one that can't
   // go through right now, so a later write never overtakes an earlier one.
   // `interrupted` tells that the network, not the server, ended the pass.
+  //
+  // One replay at a time: the page, a second tab and the worker's Background
+  // Sync can all start one, and two of them would send the same entries twice.
+  // Whoever comes second gets `busy` and leaves the entries to the first.
+  // (No Web Locks means no secure context, hence no worker to collide with.)
   async function drain(apiBase) {
+    const locks = global.navigator && global.navigator.locks;
+    if (!locks) return replay(apiBase);
+    return locks.request('pocketlog-outbox', { ifAvailable: true }, (lock) =>
+      lock ? replay(apiBase) : { ok: 0, failed: 0, interrupted: false, busy: true },
+    );
+  }
+
+  // Longer than the worker's own write timeout (sw.js), which ends the page's
+  // replays; this one bounds the worker's, so a stalled request can't hold the
+  // lock.
+  const REPLAY_TIMEOUT_MS = 10000;
+
+  async function replay(apiBase) {
     const items = await all();
     // Every queued entry is a state-changing write, so each needs the CSRF
     // header. Without a token the server rejects them all with 403 and we'd
@@ -174,6 +192,8 @@
     let interrupted = false;
     for (const item of items) {
       let res;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), REPLAY_TIMEOUT_MS);
       try {
         const headers = { [REPLAY_HEADER]: '1' };
         if (item.body) headers['Content-Type'] = 'application/json';
@@ -183,10 +203,13 @@
           credentials: 'same-origin',
           headers,
           body: item.body ? JSON.stringify(item.body) : undefined,
+          signal: controller.signal,
         });
       } catch (e) {
         interrupted = true;
         break; // offline
+      } finally {
+        clearTimeout(timer);
       }
       if (res.ok) {
         await remove(item.id);

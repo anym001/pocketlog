@@ -366,6 +366,7 @@ describe('handleWrite — write timeout queues offline', () => {
       return done;
     };
     await expect(run({ ok: 1, failed: 0, interrupted: true })).rejects.toThrow('interrupted');
+    await expect(run({ ok: 0, failed: 0, busy: true })).rejects.toThrow('interrupted');
     await expect(run({ ok: 1, failed: 0, interrupted: false })).resolves.toBeUndefined();
   });
 

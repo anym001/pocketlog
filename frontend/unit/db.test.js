@@ -186,6 +186,40 @@ describe('PocketLogOutbox.drain', () => {
   });
 });
 
+// The page, a second tab and the worker's Background Sync can all start a
+// replay; sharing one lock keeps an entry from being sent twice.
+describe('PocketLogOutbox.drain — one replay at a time', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('leaves the entries to a replay already under way', async () => {
+    let held = false;
+    vi.stubGlobal('navigator', {
+      locks: {
+        async request(_name, opts, cb) {
+          expect(opts.ifAvailable).toBe(true);
+          if (held) return cb(null);
+          held = true;
+          try {
+            return await cb({});
+          } finally {
+            held = false;
+          }
+        },
+      },
+    });
+    OB.setCsrfToken('tok');
+    await OB.enqueue({ method: 'DELETE', path: '/goals/1', body: null });
+    globalThis.fetch = vi.fn(async () => reply(204));
+
+    const [first, second] = await Promise.all([OB.drain('/api'), OB.drain('/api')]);
+
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+    expect(first).toMatchObject({ ok: 1 });
+    expect(second).toEqual({ ok: 0, failed: 0, interrupted: false, busy: true });
+    expect(await OB.count()).toBe(0);
+  });
+});
+
 describe('PocketLogOutbox.failedRemove', () => {
   it('removes exactly one dead-lettered entry, leaving the rest', async () => {
     OB.setCsrfToken('tok');
