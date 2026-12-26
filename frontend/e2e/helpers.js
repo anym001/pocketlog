@@ -166,6 +166,12 @@ async function chooseCategory(page, ctx, name) {
   await expect(page.locator(`#${input}`)).toHaveValue('');
 }
 
+// Any category will do: tap the first chip. New bookings and rules open
+// without one, so every save needs a choice.
+function pickAnyCategory(page, ctx) {
+  return page.locator(`#${CAT_CHOOSER_IDS[ctx].row} .cat-suggestion`).first().click();
+}
+
 // The id the chooser will hand its form on save.
 function chosenCategoryId(page, ctx) {
   return page.evaluate((c) => appState.catChooser[c].selectedId, ctx);
@@ -182,5 +188,6 @@ module.exports = {
   catChipLabels,
   catChooserOffers,
   chooseCategory,
+  pickAnyCategory,
   chosenCategoryId,
 };

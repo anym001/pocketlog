@@ -94,16 +94,21 @@ async function loadAndRender({ prefetched, cached } = {}) {
 }
 
 // The bookings the search panel filters: the drill-down's own period
-// (appState.nav.searchScope, see openDrillDown), else everything.
+// (appState.nav.searchScope, see openDrillDown), else everything. An answer
+// that arrives after the user moved on is dropped: it would put a wider list
+// behind the next drill-down's label.
 async function _loadSearchPool() {
-  const { from, to } = appState.nav.searchScope || {};
+  const scope = appState.nav.searchScope;
+  let pool = [];
   try {
-    appState.ledger.all = from
-      ? await loadRangeTxs(from, to)
+    pool = scope?.from
+      ? await loadRangeTxs(scope.from, scope.to)
       : (await api('GET', '/transactions')).map(normalizeTx);
   } catch (e) {
-    appState.ledger.all = [];
+    // No connection and nothing cached: an empty list.
   }
+  if (appState.nav.searchScope !== scope || !(scope || appState.nav.searchQuery)) return;
+  appState.ledger.all = pool;
 }
 
 function renderAll() {
@@ -439,8 +444,7 @@ function renderCategoryView() {
 
 function openModalForCategory(catId) {
   openModal(null);
-  // openModal already filled the chooser with its ranked default; this row
-  // was tapped *because* of its category, so that choice wins.
+  // This row was tapped *because* of its category, so it comes chosen.
   resetCatChooser('transaction', catId);
   remeasureCatChooser('transaction');
   // The preset is part of the opening state, not a user edit: re-take the
@@ -791,6 +795,7 @@ function openBulkCategory() {
   if (!appState.selection.ids.length) return;
   rememberModalFocus('bulkCat');
   resetCatChooser('bulk', null);
+  clearFieldErrors('bulkCatOverlay');
   document.getElementById('bulkCatOverlay').classList.add('open');
   // After .open: the row can only be measured once it is on screen.
   remeasureCatChooser('bulk');
@@ -807,8 +812,10 @@ function closeBulkCategory() {
 
 function commitBulkCategory() {
   const catId = catChooserValue('bulk');
+  if (showFieldErrors('bulkCatOverlay', [!catId && ['bulkCatSearch', tr('tx.errCategory')]])) {
+    return;
+  }
   closeBulkCategory();
-  if (!catId) return;
   bulkApply({ action: 'set_category', category_id: catId });
 }
 

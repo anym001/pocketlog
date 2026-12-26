@@ -20,7 +20,13 @@
 const { test, expect } = require('@playwright/test');
 // Shared suite plumbing: the account constants, the raw-i18n-key net and the
 // panel navigation live in helpers.js since the flow specs need them too.
-const { ADMIN_USER, ADMIN_PASS, expectNoRawKeys, gotoPanel } = require('./helpers');
+const {
+  ADMIN_USER,
+  ADMIN_PASS,
+  expectNoRawKeys,
+  gotoPanel,
+  pickAnyCategory,
+} = require('./helpers');
 
 test('first-run setup, core views, and a transaction CRUD round-trip', async ({ page }) => {
   const pageErrors = [];
@@ -105,14 +111,15 @@ test('first-run setup, core views, and a transaction CRUD round-trip', async ({ 
   await expect(page.locator('#tagList')).toContainText(tagName);
 
   // --- Create a recurring rule (the `recurringRules` list + its render, plus
-  //     the materialization that books the first occurrence). Only name and
-  //     amount need filling — openRecurringModal pre-selects type=out,
-  //     monthly, start=today, the first seeded category and validity=unlimited. ---
+  //     the materialization that books the first occurrence). Only name,
+  //     amount and category need filling — openRecurringModal pre-selects
+  //     type=out, monthly, start=today and validity=unlimited. ---
   const recName = 'SmokeRule ' + Date.now();
   await page.evaluate(() => window.openRecurringModal());
   await expect(page.locator('#recurringModalOverlay')).toHaveClass(/open/);
   await page.fill('#recEditName', recName);
   await page.fill('#recEditAmount', '9,99');
+  await pickAnyCategory(page, 'recurring');
   await page.evaluate(() => window.saveRecurringEdit());
   await expect(page.locator('#recurringModalOverlay')).not.toHaveClass(/open/);
   await gotoPanel(page, 'recurring');
@@ -128,8 +135,8 @@ test('first-run setup, core views, and a transaction CRUD round-trip', async ({ 
   // (parseAmount treats '.' as a thousands separator there).
   await page.fill('#inputAmount', '12,50');
   await page.fill('#inputDesc', desc);
-  // Category select is pre-populated with the seeded categories and the date
-  // defaults to today, so the row lands in the current month's view.
+  await pickAnyCategory(page, 'transaction');
+  // The date defaults to today, so the row lands in the current month's view.
   await page.click('#submitBtn');
 
   // Modal closes and the new row shows up in the ledger.

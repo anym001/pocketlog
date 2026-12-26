@@ -369,6 +369,9 @@ const CAT_CHOOSER_HITS = 12; // cap while a query narrows things down
 // small so a modal never flashes every category before the cap lands.
 const CAT_CHOOSER_BLIND_CAP = 5;
 
+// `preselect`: a new form starts on the likeliest category. Only for goals and
+// budgets, where it seeds a form filled in rarely. A booking, a rule and the
+// bulk change start empty: a wrong guess there is saved without a word.
 const CAT_CHOOSERS = {
   transaction: {
     input: 'catSearch',
@@ -392,6 +395,7 @@ const CAT_CHOOSERS = {
     // expenses — so the goal's direction picks the side to rank by.
     type: () => goalCountedType(),
     taken: () => _goalTakenCategoryIds(appState.goals.editingId),
+    preselect: true,
     // The new-goal form names itself after the chosen category for as long as
     // the name is still its own suggestion.
     onSelect: () => _syncGoalNameToCategory(),
@@ -403,6 +407,7 @@ const CAT_CHOOSERS = {
     // A budget caps spending, always.
     type: () => 'out',
     taken: () => _budgetTakenCategoryIds(appState.budgets.editingId),
+    preselect: true,
   },
   bulk: {
     input: 'bulkCatSearch',
@@ -650,9 +655,8 @@ function createCategoryFromChooser(ctx, raw) {
 }
 
 // Fill a chooser for a form that is opening. `selectedId` null means "no
-// choice yet" — the ranking then puts the most likely category first and
-// preselects it, which beats the alphabetically first one the <select> used
-// to land on.
+// choice yet": the ranking puts the likeliest categories on the row, and only
+// a chooser with `preselect` also picks the first of them.
 function resetCatChooser(ctx, selectedId) {
   const view = appState.catChooser[ctx];
   view.query = '';
@@ -661,8 +665,14 @@ function resetCatChooser(ctx, selectedId) {
   view.selectedId = selectedId != null ? Number(selectedId) : null;
   view.auto = selectedId == null;
   _rebuildCatChooser(ctx);
-  if (view.selectedId == null && view.shown.length) view.selectedId = view.shown[0].id;
+  _preselectCategory(ctx);
   renderCatChooser(ctx);
+}
+
+function _preselectCategory(ctx) {
+  const view = appState.catChooser[ctx];
+  if (!CAT_CHOOSERS[ctx].preselect || !view.auto || !view.shown.length) return;
+  view.selectedId = view.shown[0].id;
 }
 
 // The value the form saves. Null when the user has no valid choice — the
@@ -683,7 +693,7 @@ function rerankChoosersForType(ctx) {
     // category the user tapped stays put.
     if (view.auto) view.selectedId = null;
     _rebuildCatChooser(ctx);
-    if (view.auto && view.shown.length) view.selectedId = view.shown[0].id;
+    _preselectCategory(ctx);
     renderCatChooser(ctx);
     remeasureCatChooser(ctx);
   }

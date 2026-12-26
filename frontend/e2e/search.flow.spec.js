@@ -1,7 +1,7 @@
 // The search panel: what it finds, what it says about the list, and which
 // period a drill-down covers.
 const { test, expect } = require('@playwright/test');
-const { loginViaApi, bootIntoApp, gotoPanel } = require('./helpers');
+const { loginViaApi, bootIntoApp, gotoPanel, chooseCategory } = require('./helpers');
 
 const RUN = Date.now();
 const CAT = `FlowSearchCat ${RUN}`;
@@ -92,13 +92,47 @@ test('finds amounts, sums the hits and names the period of a drill-down', async 
   await expect(page.locator('body')).toHaveClass(/selecting/);
   await rows.first().click();
   await expect(page.locator('#selectionCount')).toContainText('1');
-  await page.evaluate(() => window.exitSelectionMode());
+  // "Change category" starts empty and says so instead of applying a guess.
+  await page.evaluate(() => window.openBulkCategory());
+  await expect(page.locator('#bulkCatSuggestions .is-chosen')).toHaveCount(0);
+  await page.click('#bulkCatOverlay .submit-btn');
+  await expect(page.locator('#bulkCatOverlay')).toHaveClass(/open/);
+  await expect(page.locator('#bulkCatSearchError')).toBeVisible();
+  await chooseCategory(page, 'bulk', CAT);
+  await page.click('#bulkCatOverlay .submit-btn');
+  await expect(page.locator('#bulkCatOverlay')).not.toHaveClass(/open/);
+  await expect(page.locator('body')).not.toHaveClass(/selecting/);
 
   // --- Typing after a drill-down searches all bookings again ---
   await page.evaluate((id) => window.showTransactionsForCategory(id), catId);
   await expect(rows).toHaveCount(2);
   await page.fill('#searchInput', CAT);
   await expect(rows).toHaveCount(3);
+});
+
+test('a slow answer for all months does not land in the next drill-down', async ({ page }) => {
+  await loginViaApi(page.context());
+  await bootIntoApp(page);
+  const ids = await page.evaluate(() => appState.ledger.categories.slice(0, 2).map((c) => c.id));
+  const state = await page.evaluate(async ([a, b]) => {
+    const real = window.api;
+    let release;
+    const held = new Promise((r) => (release = r));
+    await showTransactionsForCategory(a);
+    window.api = async (method, path, ...rest) => {
+      if (path === '/transactions') await held;
+      return real(method, path, ...rest);
+    };
+    const slow = searchAllMonths();
+    await clearSearch();
+    await showTransactionsForCategory(b);
+    release();
+    await slow;
+    window.api = real;
+    return { all: appState.ledger.all, scope: appState.nav.searchScope };
+  }, ids);
+  // Still the month: nothing wider was loaded behind its label.
+  expect(state).toEqual({ all: null, scope: null });
 });
 
 test('"Select" sits beside the ledger title only', async ({ page }) => {

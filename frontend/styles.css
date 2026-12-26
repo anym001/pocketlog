@@ -2423,6 +2423,11 @@
       .form-group :is(input, select).is-invalid {
         border-color: var(--red);
       }
+      /* The chooser's field draws its border on the wrapper. A rule of its own:
+         a browser without :has() drops the whole selector list. */
+      .form-group .search-wrap:has(.is-invalid) {
+        border-color: var(--red);
+      }
       .form-group label,
       .form-group .form-label {
         display: block;

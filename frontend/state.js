@@ -65,8 +65,9 @@ const appState = {
   // from one row to three. That cap is applied to the DOM directly, so nothing
   // about it is held here.
   //
-  // `auto` marks a selection the form picked itself (the top-ranked category)
-  // rather than one the user tapped. Switching the type re-picks an automatic
+  // `auto` marks a selection the user has not tapped. Goals and budgets start
+  // on the top-ranked category (CAT_CHOOSERS[ctx].preselect), the others on
+  // none. Switching the type re-picks an automatic
   // choice — otherwise flipping to income would leave the expense default
   // selected — but never overrides a deliberate one.
   catChooser: {

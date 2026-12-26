@@ -583,8 +583,13 @@ bottom bar** (primary actions). A single-page PWA needs nothing more.
   message scrolled into view, cleared once the field is corrected. Use
   `showFieldErrors(overlayId, [[fieldId, message], …])` from `core.js`; it
   creates the message element and the ARIA links. For a category chooser pass
-  the id of its search input. A known server answer about one field (duplicate
+  the id of its search input (on touch it is not focused: the keyboard would
+  cover the chips). A known server answer about one field (duplicate
   name, category taken) goes there too; toasts are for everything else.
+- **No guessed category where it is saved unseen:** a new booking (FAB), a new
+  rule and the bulk change open without a chosen category; the most used ones
+  are one tap away. Booking from the category view brings its category along.
+  Goals and budgets keep a suggestion (`CAT_CHOOSERS[ctx].preselect`).
 - **Rules are shown before they are broken:** a new password names its
   requirements under the field (`.form-hint`, `pwd.rules`).
 - **A delete question names the record** — for a booking title, amount and

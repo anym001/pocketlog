@@ -1513,7 +1513,13 @@ function showFieldErrors(overlayId, errors) {
   invalid.forEach(([fieldId, msg]) => setFieldError(fieldId, msg));
   if (invalid.length) {
     const first = document.getElementById(invalid[0][0]);
-    first.focus();
+    // On touch the chips are the way to choose; focusing the chooser's search
+    // field would only raise the keyboard over them.
+    if (first.type === 'search' && matchMedia('(pointer: coarse)').matches) {
+      document.activeElement?.blur();
+    } else {
+      first.focus();
+    }
     // Focus only reveals the field; the message below it has to show too.
     first.closest('.form-group').scrollIntoView({ block: 'nearest' });
   }

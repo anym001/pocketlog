@@ -149,16 +149,18 @@ test('category chooser: capped rows, type-aware ranking, and create-on-no-match'
   await page.evaluate(() => window.setType('in'));
   await expect.poll(() => rankOf(EARN)).toBeLessThan(await rankOf(SPEND));
 
-  // --- 3. The suggested pick follows the type; a deliberate one does not.
-  //        "Follows the ranking" rather than "is category X": which category
-  //        tops the list depends on what the shared suite account holds, but
-  //        the suggestion must always be whatever the ranking put first. ---
-  const topRanked = () =>
-    page.evaluate(() => {
-      const v = appState.catChooser.transaction;
-      return v.shown.length ? v.shown[0].id : null;
-    });
-  expect(await chosenCategoryId(page, 'transaction')).toBe(await topRanked());
+  // --- 3. Nothing is chosen for the user: not on opening, not on a type
+  //        switch, and saving says so at the field. A deliberate choice
+  //        survives the switch. ---
+  expect(await chosenCategoryId(page, 'transaction')).toBeNull();
+  await expect(page.locator('#catSuggestions .is-chosen')).toHaveCount(0);
+  await page.fill('#inputAmount', '1');
+  await page.click('#submitBtn');
+  await expect(page.locator('#modalOverlay')).toHaveClass(/open/);
+  await expect(page.locator('#catSearchError')).toBeVisible();
+  // The suite runs as a phone: focusing the field would raise the keyboard
+  // over the chips.
+  expect(await page.evaluate(() => document.activeElement.tagName)).not.toBe('INPUT');
 
   await chooseCategory(page, 'transaction', SPEND);
   const spendId = await page.evaluate(
@@ -166,16 +168,14 @@ test('category chooser: capped rows, type-aware ranking, and create-on-no-match'
     SPEND,
   );
   expect(await chosenCategoryId(page, 'transaction')).toBe(spendId);
+  await expect(page.locator('#catSearchError')).toBeHidden();
   await page.evaluate(() => window.setType('out'));
   expect(
     await chosenCategoryId(page, 'transaction'),
     'a tapped category survives a type switch',
   ).toBe(spendId);
   await page.evaluate(() => window.setType('in'));
-  expect(
-    await chosenCategoryId(page, 'transaction'),
-    'and survives switching back, unlike the suggestion it replaced',
-  ).toBe(spendId);
+  expect(await chosenCategoryId(page, 'transaction'), 'and survives switching back').toBe(spendId);
 
   // --- 4. Search reaches past the two visible rows ---
   expect(await catChooserOffers(page, 'transaction', EARN)).toBe(true);
@@ -436,4 +436,22 @@ test('chooser rows: usage picks the chips, the alphabet places them', async ({ p
   }
 
   expect(pageErrors, `Uncaught page errors: ${pageErrors.join(' | ')}`).toEqual([]);
+});
+
+test('with a mouse, a missing category focuses the search field', async ({ browser }) => {
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 800 },
+    hasTouch: false,
+    isMobile: false,
+  });
+  const page = await context.newPage();
+  await loginViaApi(context);
+  await bootIntoApp(page);
+  await page.click('.fab');
+  await expect(page.locator('#modalOverlay')).toHaveClass(/open/);
+  await page.fill('#inputAmount', '1');
+  await page.click('#submitBtn');
+  await expect(page.locator('#catSearchError')).toBeVisible();
+  await expect(page.locator('#catSearch')).toBeFocused();
+  await context.close();
 });
