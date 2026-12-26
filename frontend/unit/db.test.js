@@ -154,8 +154,35 @@ describe('PocketLogOutbox.drain', () => {
 
     expect(r.ok).toBe(0);
     expect(r.failed).toBe(0);
+    expect(r.interrupted).toBe(true);
     expect(await OB.count()).toBe(1);
     expect(await OB.failedCount()).toBe(0);
+  });
+
+  it('marks every replay, so the service worker does not queue it again', async () => {
+    OB.setCsrfToken('tok');
+    await OB.enqueue({ method: 'DELETE', path: '/transactions/9', body: null });
+    const fetchMock = vi.fn(async () => reply(204));
+    globalThis.fetch = fetchMock;
+
+    const r = await OB.drain('/api');
+
+    expect(fetchMock.mock.calls[0][1].headers[OB.REPLAY_HEADER]).toBe('1');
+    expect(r.interrupted).toBe(false);
+  });
+
+  it('keeps the order when the network drops during the replay', async () => {
+    OB.setCsrfToken('tok');
+    for (const n of [1, 2, 3]) {
+      await OB.enqueue({ method: 'PUT', path: `/transactions/${n}`, body: { n } });
+    }
+    globalThis.fetch = vi.fn(async (url) => {
+      if (url.endsWith('/2')) throw new Error('offline');
+      return reply(200);
+    });
+
+    expect(await OB.drain('/api')).toEqual({ ok: 1, failed: 0, interrupted: true });
+    expect((await OB.all()).map((e) => e.path)).toEqual(['/transactions/2', '/transactions/3']);
   });
 });
 
