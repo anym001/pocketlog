@@ -347,8 +347,10 @@ class Goal(Base):
     down from ``initial_amount`` (the starting debt) toward
     ``target_amount`` (usually 0). The progress is *derived* — never
     stored — from the transactions in the linked category dated on/after
-    ``start_date`` (in-type for save_up, out-type for pay_down). A goal
-    never affects ledger income/expense totals.
+    ``start_date``. ``counted_type`` says which of them count: the user's
+    choice for save_up (money put aside may be booked as income or as an
+    expense), always ``'out'`` for pay_down. A goal never affects ledger
+    income/expense totals.
 
     Exactly one category backs a goal (1:1 per user via
     ``uq_goals_user_category``).
@@ -372,6 +374,12 @@ class Goal(Base):
     name: Mapped[str] = mapped_column(String(100), nullable=False)
     direction: Mapped[str] = mapped_column(
         Enum("save_up", "pay_down", name="goal_direction"), nullable=False
+    )
+    counted_type: Mapped[str] = mapped_column(
+        Enum("in", "out", name="goal_counted_type"),
+        nullable=False,
+        server_default="in",
+        default="in",
     )
     category_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("categories.id", ondelete="CASCADE"), nullable=False

@@ -765,14 +765,17 @@ function _breakdownCategories(body, txs, controls) {
 
 // The ledger search filtered to one category or tag over the report range —
 // the detail report's "show in the ledger" link, where bulk actions live.
-async function drillDownCategory(catId) {
-  appState.reports.searchExitTarget = 'charts';
-  appState.nav.categoryFilterId = catId;
-  const { from, to } = appState.reports.range;
-  appState.ledger.all = await loadRangeTxs(from, to);
-  document.body.classList.add('searching');
-  await _setSearchPanelActive(true);
-  applySearch();
+async function drillDown(entity) {
+  const { from, to, kind } = appState.reports.range;
+  await openDrillDown({
+    ...(entity.kind === 'category' ? { categoryId: entity.catId } : { tagName: entity.name }),
+    scope: {
+      from,
+      to,
+      label: kind === 'custom' ? `${fmtDate(from)} – ${fmtDate(to)}` : _rangeStepperLabel(),
+    },
+    exitTo: 'charts',
+  });
 }
 
 // ── REPORTS — TAGS ────────────────────────────────────────────────────────────
@@ -861,16 +864,6 @@ function _bindTagDrill(scope) {
     el.addEventListener('click', () => openDetail(id));
     el.addEventListener('keydown', (ev) => handleRowActivate(ev, () => openDetail(id)));
   });
-}
-
-async function drillDownTag(name) {
-  appState.reports.searchExitTarget = 'charts';
-  appState.nav.tagFilterName = name;
-  const { from, to } = appState.reports.range;
-  appState.ledger.all = await loadRangeTxs(from, to);
-  document.body.classList.add('searching');
-  await _setSearchPanelActive(true);
-  applySearch();
 }
 
 // ── REPORTS — ENTITY PICKER ───────────────────────────────────────────────────
@@ -1074,9 +1067,7 @@ function setDetailSort(mode) {
 
 function detailToLedger() {
   const entity = _trendEntityFromId(appState.reports.detail.selection[0]);
-  if (!entity) return;
-  if (entity.kind === 'category') drillDownCategory(entity.catId);
-  else drillDownTag(entity.name);
+  if (entity) drillDown(entity);
 }
 
 function _detailKpisMarkup(sum) {
@@ -1469,7 +1460,7 @@ function _trendStatsMarkup(stats) {
       ? `<div class="stat-card wide">
               <div class="trend-stat-label">${tr('reports.trendYoy')}</div>
               <div class="trend-stat-value">${stats.yoy.firstYear} → ${stats.yoy.lastYear}
-                <span class="trend-stat-delta">${stats.yoy.pct >= 0 ? '+' : ''}${stats.yoy.pct.toFixed(0)} %</span>
+                <span class="trend-stat-delta${stats.yoy.lastMean > stats.yoy.firstMean ? ' is-positive' : ''}">${stats.yoy.pct >= 0 ? '+' : ''}${stats.yoy.pct.toFixed(0)} %</span>
               </div>
               <div class="trend-stat-sub">${tr('forecast.perMonth', { from: fmtCurrency(stats.yoy.firstMean), to: fmtCurrency(stats.yoy.lastMean) })}</div>
             </div>`
@@ -1555,7 +1546,10 @@ async function renderReportTrend(body, txs) {
   const granularity = 'month';
   const todayDate = new Date();
   const todayIso = _iso(todayDate.getFullYear(), todayDate.getMonth(), todayDate.getDate());
-  const trendFromIso = `${appState.trend.yearFrom}-01-01`;
+  // Not before the first booking of all: those months are no data, not zero.
+  const yearFromIso = `${appState.trend.yearFrom}-01-01`;
+  const firstTx = appState.trend.earliestTxDate;
+  const trendFromIso = firstTx > yearFromIso ? `${firstTx.slice(0, 7)}-01` : yearFromIso;
   const trendToIso = `${appState.trend.yearTo}-12-31`;
   const effectiveTo = trendToIso > todayIso ? todayIso : trendToIso;
   const bucketKeys = _bucketAxis(trendFromIso, effectiveTo, granularity);
@@ -1662,7 +1656,6 @@ async function renderReportForecast(body, rangeTxs) {
   const today = new Date();
   const todayY = today.getFullYear();
   const todayM = today.getMonth();
-  const msDay = 86400000;
 
   // History: the last 12 complete months before the current month.
   // Anchor deliberately "today", not the target month — that way the
@@ -1670,65 +1663,34 @@ async function renderReportForecast(body, rangeTxs) {
   // looks into the future.
   const histEndDate = new Date(todayY, todayM, 0);
   const histStartDate = new Date(todayY, todayM - 12, 1);
-  const histStartIso = _iso(histStartDate.getFullYear(), histStartDate.getMonth(), 1);
-  const histEndIso = _iso(histEndDate.getFullYear(), histEndDate.getMonth(), histEndDate.getDate());
-  const histTxs = await loadRangeTxs(histStartIso, histEndIso);
+  const histFrom = _iso(histStartDate.getFullYear(), histStartDate.getMonth(), 1);
+  const histTo = _iso(histEndDate.getFullYear(), histEndDate.getMonth(), histEndDate.getDate());
+  const histTxs = await loadRangeTxs(histFrom, histTo);
   if (_staleRender(gen)) return;
-  const histOut = histTxs.filter((t) => t.type === 'out');
 
-  if (histOut.length === 0) {
+  if (!histTxs.some((t) => t.type === 'out')) {
     body.innerHTML = _emptyState(tr('forecast.notEnough'));
     return;
   }
 
-  const histDays = Math.round((histEndDate - histStartDate) / msDay) + 1;
-  const dailyAvg = histOut.reduce((s, t) => s + t.amount, 0) / histDays;
-
   // Selected period from the time picker.
-  const rangeFromIso = appState.reports.range.from;
-  const rangeToIso = appState.reports.range.to;
-  const rangeFromDate = new Date(rangeFromIso + 'T00:00:00');
-  const rangeToDate = new Date(rangeToIso + 'T00:00:00');
-  const daysTotal = Math.round((rangeToDate - rangeFromDate) / msDay) + 1;
-  const todayStartOfDay = new Date(todayY, todayM, today.getDate());
-  let daysPassed;
-  if (todayStartOfDay < rangeFromDate) {
-    daysPassed = 0;
-  } else if (todayStartOfDay >= rangeToDate) {
-    daysPassed = daysTotal;
-  } else {
-    daysPassed = Math.round((todayStartOfDay - rangeFromDate) / msDay) + 1;
-  }
-  if (daysPassed > daysTotal) daysPassed = daysTotal;
+  const { from: rangeFromIso, to: rangeToIso } = appState.reports.range;
+  const todayIso = _iso(todayY, todayM, today.getDate());
+  const daysTotal = _daysBetween(rangeFromIso, rangeToIso) + 1;
+  const daysPassed = Math.max(0, Math.min(daysTotal, _daysBetween(rangeFromIso, todayIso) + 1));
 
-  const rangeOut = (rangeTxs || []).filter((t) => t.type === 'out');
-  const rangeSum = rangeOut.reduce((s, t) => s + t.amount, 0);
+  // Past days = actual, remaining days = what the history usually brings.
+  const { rows, months, projected } = _forecast(histTxs, rangeTxs || [], {
+    histFrom,
+    histTo,
+    from: rangeFromIso,
+    to: rangeToIso,
+    today: todayIso,
+  });
 
-  // Prognose: vergangene Tage = Ist, restliche Tage = Tagesdurchschnitt.
-  let projected;
-  if (daysPassed === 0) {
-    projected = dailyAvg * daysTotal;
-  } else if (daysPassed >= daysTotal) {
-    projected = rangeSum;
-  } else {
-    projected = rangeSum + dailyAvg * (daysTotal - daysPassed);
-  }
-
-  // Per category: average scaled to the range length, status pace-adjusted.
-  const histByCat = {};
-  for (const t of histOut) {
-    histByCat[t.category_id] = (histByCat[t.category_id] || 0) + t.amount;
-  }
-  const curByCat = {};
-  for (const t of rangeOut) {
-    curByCat[t.category_id] = (curByCat[t.category_id] || 0) + t.amount;
-  }
-  const rows = _forecastRows(histByCat, curByCat, daysTotal / histDays);
-
-  const statusFor = (cur, avg) => {
+  const statusFor = ({ projected: end, avg }) => {
     if (avg <= 0 || daysPassed === 0) return { label: '', cls: '' };
-    const pace = (cur / daysPassed) * daysTotal;
-    const ratio = pace / avg;
+    const ratio = end / avg;
     if (ratio < 0.9) return { label: tr('forecast.statusUnder'), cls: 'is-ok' };
     if (ratio < 1.1) return { label: tr('forecast.statusOn'), cls: 'is-neutral' };
     return { label: tr('forecast.statusOver'), cls: 'is-warn' };
@@ -1760,24 +1722,24 @@ async function renderReportForecast(body, rangeTxs) {
             <div class="forecast-card">
               <div class="forecast-card-label">${cardLabel}</div>
               <div class="forecast-card-value">${fmtCurrency(projected)}</div>
-              <div class="forecast-card-hint">${periodLabel} · ${tr('forecast.basis', { day: daysPassed, total: daysTotal })}</div>
+              <div class="forecast-card-hint">${periodLabel} · ${tr(months === 1 ? 'forecast.basisOne' : 'forecast.basis', { day: daysPassed, total: daysTotal, months })}</div>
             </div>
           </div>
           <div class="report-section">
             <h3 class="report-section-title">${tr('forecast.perCategory')}</h3>
             <table class="forecast-table">
-              <thead><tr><th>${tr('forecast.colCategory')}</th><th class="num">${avgColLabel}</th><th class="num">${tr('forecast.colCurrent')}</th></tr></thead>
+              <thead><tr><th>${tr('forecast.colCategory')}</th><th class="num">${avgColLabel}</th><th class="num">${tr('forecast.colExpected')}</th></tr></thead>
               <tbody>
                 ${rows
                   .map((r) => {
                     const cat = getCatById(r.catId);
                     if (!cat) return '';
-                    const s = statusFor(r.current, r.avg);
+                    const s = statusFor(r);
                     return `<tr class="is-clickable" role="button" tabindex="0"
                     data-action="openDetail" data-args='["cat:${r.catId}"]'>
-                    <td><span class="forecast-cat-name"><span class="forecast-cat-dot" style="background:${cat.color}"></span>${_escText(cat.name)}</span></td>
+                    <td><span class="forecast-cat-name"><span class="forecast-cat-dot" style="background:${cat.color}"></span>${_escText(cat.name)}</span><span class="forecast-sofar">${_escText(tr('forecast.soFar', { amount: fmtCurrency(r.current) }))}</span></td>
                     <td class="num">${fmtCurrency(r.avg)}</td>
-                    <td class="num">${fmtCurrency(r.current)}<span class="forecast-status ${s.cls}">${s.label}</span></td>
+                    <td class="num">${fmtCurrency(r.projected)}<span class="forecast-status ${s.cls}">${s.label}</span></td>
                   </tr>`;
                   })
                   .join('')}

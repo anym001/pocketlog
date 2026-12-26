@@ -4,8 +4,9 @@
 // ── GOALS (savings goals + debt trackers) ─────────────────────────────────────
 // A goal is a derived view: progress is computed from the linked
 // category's transactions dated on/after start_date — the API stores
-// no aggregate. 'save_up' counts `in`-type up to target; 'pay_down'
-// counts `out`-type down from initial_amount toward target.
+// no aggregate. 'save_up' counts bookings of its counted_type (income or
+// expenses, the user's choice) up to target; 'pay_down' counts `out`-type down
+// from initial_amount toward target.
 // Goals list + edit-modal draft live in appState.goals (state.js).
 
 async function loadGoals({ cached } = {}) {
@@ -176,17 +177,24 @@ function _selectSuggestedNameOnce() {
   field.addEventListener('focus', onFocus);
 }
 
+// Which bookings of the category count toward the goal in the form.
+function goalCountedType() {
+  if (document.getElementById('goalEditDirection').value === 'pay_down') return 'out';
+  return document.getElementById('goalEditCountedType').value;
+}
+
 function onGoalDirectionChange() {
   const dir = document.getElementById('goalEditDirection').value;
+  // A debt is always paid down by expenses; only savings leave a choice.
+  document.getElementById('goalCountedTypeGroup').hidden = dir === 'pay_down';
   // Re-label the amount fields so the meaning is unambiguous per
   // direction (start debt vs. already saved; pay-off vs. save target).
   document.getElementById('goalInitialLabel').textContent =
     dir === 'pay_down' ? tr('goals.initialDebt') : tr('goals.initialSaved');
   document.getElementById('goalTargetLabel').textContent =
     dir === 'pay_down' ? tr('goals.targetRemaining') : tr('goals.targetAmount');
-  // A savings goal fills from income, a debt tracker is paid down by expenses:
-  // the direction is this form's "type", so switching it re-ranks the chips —
-  // and may re-pick the suggested category, which the name follows.
+  // Which bookings count is this form's "type", so switching it re-ranks the
+  // chips — and may re-pick the suggested category, which the name follows.
   rerankChoosersForType('goal');
   _syncGoalNameToCategory();
 }
@@ -217,6 +225,8 @@ function openGoalModal(id) {
     appState.goals.editingColor = g.color || '#9e9b96';
     document.getElementById('goalEditName').value = g.name || '';
     document.getElementById('goalEditDirection').value = g.direction;
+    document.getElementById('goalEditCountedType').value =
+      (g.direction === 'save_up' && g.counted_type) || 'in';
     populateGoalCategorySelect(g.category_id);
     document.getElementById('goalEditInitial').value = _formatAmountInput(Number(g.initial_amount));
     document.getElementById('goalEditTarget').value = _formatAmountInput(Number(g.target_amount));
@@ -235,6 +245,7 @@ function openGoalModal(id) {
       CAT_CREATE_COLORS[appState.goals.list.length % CAT_CREATE_COLORS.length];
     document.getElementById('goalEditName').value = '';
     document.getElementById('goalEditDirection').value = 'save_up';
+    document.getElementById('goalEditCountedType').value = 'in';
     populateGoalCategorySelect(null); // defaults to the first sorted option
     _syncGoalNameToCategory();
     _selectSuggestedNameOnce();
@@ -272,31 +283,26 @@ async function saveGoalEdit() {
   const initial = _goalAmountValue('goalEditInitial', { optional: direction === 'save_up' });
   const target = _goalAmountValue('goalEditTarget', { optional: direction === 'pay_down' });
   const startDate = document.getElementById('goalEditStartDate').value;
-  if (!name) {
-    toast(tr('common.nameRequired'), 'error');
-    return;
-  }
-  if (!Number.isInteger(categoryId)) {
-    toast(tr('goals.needCategory'), 'error');
-    return;
-  }
-  if (Number.isNaN(initial) || Number.isNaN(target) || !startDate) {
-    toast(tr('goals.invalidAmounts'), 'error');
-    return;
-  }
-  // Mirror the backend cross-field rules so the user gets an inline
-  // hint instead of a raw 422.
-  if (direction === 'save_up' && target <= initial) {
-    toast(tr('goals.saveTargetTooLow'), 'error');
-    return;
-  }
-  if (direction === 'pay_down' && (initial <= 0 || target >= initial)) {
-    toast(tr('goals.debtTargetInvalid'), 'error');
-    return;
-  }
+  // The amount rules mirror the backend's, so they show up at the field
+  // instead of as a raw 422.
+  const saving = direction === 'save_up';
+  const invalid = showFieldErrors('goalModalOverlay', [
+    !name && ['goalEditName', tr('common.nameRequired')],
+    !Number.isInteger(categoryId) && ['goalCatSearch', tr('tx.errCategory')],
+    Number.isNaN(initial)
+      ? ['goalEditInitial', tr('tx.errAmount')]
+      : !saving &&
+        (initial <= 0 || target >= initial) && ['goalEditInitial', tr('goals.debtTargetInvalid')],
+    Number.isNaN(target)
+      ? ['goalEditTarget', tr('tx.errAmount')]
+      : saving && target <= initial && ['goalEditTarget', tr('goals.saveTargetTooLow')],
+    !startDate && ['goalEditStartDate', tr('tx.errDate')],
+  ]);
+  if (invalid) return;
   const payload = {
     name,
     direction,
+    counted_type: goalCountedType(),
     category_id: categoryId,
     initial_amount: initial.toFixed(2),
     target_amount: target.toFixed(2),
@@ -318,7 +324,7 @@ async function saveGoalEdit() {
     if (appState.nav.activePanel === 'goals') await renderGoalsView();
   } catch (e) {
     if (e.message && e.message.includes('409')) {
-      toast(tr('goals.categoryTaken'), 'error');
+      showFieldErrors('goalModalOverlay', [['goalCatSearch', tr('goals.categoryTaken')]]);
     } else if (e.message && e.message.includes('422')) {
       toast(tr('goals.invalidAmounts'), 'error');
     } else {

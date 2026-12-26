@@ -18,21 +18,86 @@ const {
   _monthlyInOut,
   _sortDetailTxs,
   _colorWithAlpha,
-  _forecastRows,
+  _forecast,
 } = reportsData;
 
-describe('_forecastRows', () => {
-  it('scales the history to the period and sorts by average', () => {
-    expect(_forecastRows({ 1: 100, 2: 300 }, { 1: 20 }, 0.5)).toEqual([
-      { catId: 2, avg: 150, current: 0 },
-      { catId: 1, avg: 50, current: 20 },
-    ]);
+describe('_forecast', () => {
+  // Twelve complete months, June of this one selected.
+  const span = { histFrom: '2025-06-01', histTo: '2026-05-31' };
+  const june = { ...span, from: '2026-06-01', to: '2026-06-30' };
+  const months = ['2025-06', '2025-07', '2025-08', '2025-09', '2025-10', '2025-11'].concat([
+    '2025-12',
+    '2026-01',
+    '2026-02',
+    '2026-03',
+    '2026-04',
+    '2026-05',
+  ]);
+  const out = (date, amount, category_id = 1) => ({ date, amount, category_id, type: 'out' });
+  const RENT = 1;
+  const FOOD = 2;
+  const rent = months.map((m) => out(`${m}-01`, 900, RENT));
+  const food = months.flatMap((m) =>
+    ['05', '10', '15', '20', '25'].map((d) => out(`${m}-${d}`, 100, FOOD)),
+  );
+  const row = (f, id) => f.rows.find((r) => r.catId === id);
+
+  it('does not take a rent paid on the 1st for thirty rents', () => {
+    const f = _forecast(rent, [out('2026-06-01', 900, RENT)], { ...june, today: '2026-06-02' });
+    expect(row(f, RENT).projected).toBe(900);
+    expect(row(f, RENT).avg).toBeCloseTo(887.7, 1);
+    expect(f.projected).toBe(900);
   });
 
-  it('keeps categories without history, largest current amount first', () => {
-    const rows = _forecastRows({ 1: 100 }, { 1: 20, 7: 5, 8: 50 }, 1);
-    expect(rows.map((r) => r.catId)).toEqual([1, 8, 7]);
-    expect(rows[1]).toEqual({ catId: 8, avg: 0, current: 50 });
+  it('expects a monthly cost once, early or late', () => {
+    // Usually on the 1st, not there on the 10th: still due.
+    expect(_forecast(rent, [], { ...june, today: '2026-06-10' }).projected).toBe(900);
+    // Usually on the 28th, booked on the 27th already: done.
+    const late = months.map((m) => out(`${m}-28`, 50));
+    const f = _forecast(late, [out('2026-06-27', 50)], { ...june, today: '2026-06-27' });
+    expect(f.projected).toBe(50);
+  });
+
+  it('adds what the remaining days usually bring', () => {
+    const cur = [out('2026-06-05', 150, FOOD), out('2026-06-10', 150, FOOD)];
+    const f = _forecast(food, cur, { ...june, today: '2026-06-12' });
+    // 300 spent, the 15th, 20th and 25th still to come.
+    expect(row(f, FOOD)).toMatchObject({ current: 300, projected: 600 });
+  });
+
+  it('covers whole months ahead in a longer period', () => {
+    const cur = [out('2026-04-01', 900, RENT), out('2026-05-01', 900, RENT)];
+    const f = _forecast(rent, cur.concat(out('2026-06-01', 900, RENT)), {
+      ...span,
+      from: '2026-04-01',
+      to: '2026-08-31',
+      today: '2026-06-12',
+    });
+    expect(f.projected).toBe(5 * 900);
+  });
+
+  it('starts the average with the first booking, not twelve months ago', () => {
+    const f = _forecast(rent.slice(-2), [], { ...june, today: '2026-05-31' });
+    expect(f.months).toBe(2);
+    expect(row(f, RENT).avg).toBeCloseTo((1800 / 61) * 30, 5);
+    expect(f.projected).toBe(900);
+  });
+
+  it('stands the last day of a short month in for the ones it lacks', () => {
+    const end = months
+      .filter((m) => !/(06|09|11|02|04)$/.test(m))
+      .flatMap((m) => [out(`${m}-31`, 120), out(`${m}-01`, 12), out(`${m}-02`, 12)]);
+    const f = _forecast(end, [], { ...june, today: '2026-06-29' });
+    expect(f.projected).toBeCloseTo((7 * 120) / 11, 5); // history starts in July
+  });
+
+  it('is what was spent once the period is over, and lists categories without history', () => {
+    const f = _forecast(rent, [out('2026-06-03', 20, 7), out('2026-06-01', 850, RENT)], {
+      ...june,
+      today: '2026-07-04',
+    });
+    expect(f.projected).toBe(870);
+    expect(row(f, 7)).toEqual({ catId: 7, avg: 0, current: 20, projected: 20 });
   });
 });
 
@@ -193,6 +258,18 @@ describe('_goalProgress', () => {
     expect(p.primaryCents).toBe(30000);
     expect(p.targetCents).toBe(50000);
     expect(p.complete).toBe(false);
+  });
+
+  it('counts expenses for a savings goal set to them, never for the other side', () => {
+    const pool = [
+      { category_id: 5, type: 'in', date: '2026-02-01', amount: 30 },
+      { category_id: 5, type: 'out', date: '2026-02-01', amount: 200 },
+    ];
+    const goal = { ...base, direction: 'save_up', initial_amount: '0', target_amount: '500' };
+    expect(_goalProgress({ ...goal, counted_type: 'out' }, pool).primaryCents).toBe(20000);
+    expect(_goalProgress({ ...goal, counted_type: 'in' }, pool).primaryCents).toBe(3000);
+    // Cached before the field existed.
+    expect(_goalProgress(goal, pool).primaryCents).toBe(3000);
   });
 
   it('marks a savings goal complete once the target is reached and clamps pct', () => {

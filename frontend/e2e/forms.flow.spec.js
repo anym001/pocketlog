@@ -2,7 +2,7 @@
 // refused write names the right object without technical text, and a rule
 // says what saving it will book.
 const { test, expect } = require('@playwright/test');
-const { loginViaApi, bootIntoApp, gotoPanel, modalSettled } = require('./helpers');
+const { loginViaApi, bootIntoApp, gotoPanel, modalSettled, pickAnyCategory } = require('./helpers');
 
 const RUN = Date.now();
 
@@ -121,7 +121,8 @@ test('goal: an amount left at its 0,00 placeholder counts as zero', async ({ pag
 
     // The amount that defines the goal stays required.
     await page.evaluate(() => window.saveGoalEdit());
-    await expect(page.locator('#toastHost .toast.error').last()).toBeVisible();
+    await expect(page.locator(`${field}Error`)).toBeVisible();
+    await expect(page.locator(field)).toBeFocused();
     await overlayOpen(page, 'goalModalOverlay');
 
     await expect(page.locator(other)).toHaveValue('');
@@ -180,6 +181,7 @@ test('a new rule announces what saving books, and ends as "Beendet"', async ({ p
   });
   await page.fill('#recEditName', name);
   await page.fill('#recEditAmount', '5');
+  await pickAnyCategory(page, 'recurring');
   await page.fill('#recEditStartDate', start);
   await expect(hint).toHaveText(/^Beim Speichern werden 3 Buchungen angelegt\. Nächste Buchung: /);
   // The count field updates the hint as well.
@@ -240,6 +242,7 @@ test('offline: a new rule shows at once and the header stops claiming "saved"', 
   await page.evaluate(() => window.openRecurringModal());
   await page.fill('#recEditName', name);
   await page.fill('#recEditAmount', '7');
+  await pickAnyCategory(page, 'recurring');
   // Watched from before the save: the toast only stays for a few seconds.
   const toastSeen = expect(page.locator('#toastHost')).toContainText('Offline gespeichert.');
   await page.evaluate(() => window.saveRecurringEdit());
@@ -284,6 +287,7 @@ test('offline writes reach the server in order when the first replay fails', asy
     await page.evaluate(() => window.openRecurringModal());
     await page.fill('#recEditName', name);
     await page.fill('#recEditAmount', '7');
+    await pickAnyCategory(page, 'recurring');
     await page.evaluate(() => window.saveRecurringEdit());
     await overlayClosed(page, 'recurringModalOverlay');
   }
@@ -320,6 +324,7 @@ test.describe('changes left waiting from an earlier visit', () => {
     await page.evaluate(() => window.openRecurringModal());
     await page.fill('#recEditName', name);
     await page.fill('#recEditAmount', '7');
+    await pickAnyCategory(page, 'recurring');
     await page.evaluate(() => window.saveRecurringEdit());
     await expect(page.locator('#syncBadge')).toHaveText('1');
   }
@@ -334,9 +339,15 @@ test.describe('changes left waiting from an earlier visit', () => {
     const name = `Reopened ${RUN}`;
     await leaveOneWaiting(page, name);
     await setWorkerOnline(page, true);
+    // Watched from before the reload: the toast only stays for a few seconds.
+    // Either language: the reload brings the account's own locale back.
+    const told = expect(page.locator('#toastHost .toast')).toHaveText([
+      /^1 (Änderung synchronisiert|change synced)\.$/,
+    ]);
     await page.reload();
     await expect.poll(() => onServer(page, name)).toBe(1);
     await expect(page.locator('#syncBadge')).toBeHidden();
+    await told;
     await expect
       .poll(() => page.evaluate((n) => appState.recurring.rules.some((r) => r.name === n), name))
       .toBe(true);
@@ -377,4 +388,80 @@ test.describe('changes left waiting from an earlier visit', () => {
     }
     expect(await onServer(page, name)).toBe(1);
   });
+});
+
+// One pattern for every editor: message under the field, all of them at once,
+// the first one focused, gone as soon as the field is corrected.
+test('a refused save marks each invalid field and moves to the first', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => window.openRecurringModal());
+  await modalSettled(page, 'recurringModalOverlay');
+  await page.evaluate(() => {
+    window.setRecurringValidity('count');
+    document.getElementById('recEditMaxOccurrences').value = '';
+  });
+  await page.evaluate(() => window.saveRecurringEdit());
+
+  await overlayOpen(page, 'recurringModalOverlay');
+  await expect(page.locator('#toastHost .toast.error')).toHaveCount(0);
+  await expect(page.locator('#recEditName')).toBeFocused();
+  for (const id of ['recEditName', 'recEditAmount', 'recCatSearch', 'recEditMaxOccurrences']) {
+    await expect(page.locator(`#${id}`)).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.locator(`#${id}`)).toHaveAttribute('aria-describedby', `${id}Error`);
+    await expect(page.locator(`#${id}Error`)).not.toBeEmpty();
+  }
+
+  await page.fill('#recEditName', 'Rent');
+  await expect(page.locator('#recEditNameError')).toBeHidden();
+  await expect(page.locator('#recEditName')).not.toHaveAttribute('aria-invalid');
+  await expect(page.locator('#recEditAmountError')).toBeVisible();
+  await pickAnyCategory(page, 'recurring');
+  await expect(page.locator('#recCatSearchError')).toBeHidden();
+
+  // The next form opens without the old marks.
+  await page.evaluate(() => window.closeRecurringModal({ force: true }));
+  await page.evaluate(() => window.openRecurringModal());
+  await expect(page.locator('#recurringModalOverlay .is-invalid')).toHaveCount(0);
+});
+
+test('a message near the bottom of a form is scrolled into view', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.evaluate(() => window.openGoalModal());
+  await modalSettled(page, 'goalModalOverlay');
+  await page.evaluate(() => window.saveGoalEdit());
+  await expect(page.locator('#goalEditTargetError')).toBeInViewport({ ratio: 1 });
+  const [msg, footer] = await Promise.all([
+    page.locator('#goalEditTargetError').boundingBox(),
+    page.locator('#goalModalOverlay .modal-footer').boundingBox(),
+  ]);
+  expect(msg.y + msg.height).toBeLessThanOrEqual(footer.y);
+});
+
+test('a tap beside a new API key does not take it away', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 900 });
+  await page.evaluate(() => window.openApiKeyModal());
+  await page.fill('#apiKeyName', `Stray ${RUN}`);
+  await page.click('#apiKeyFormOverlay .submit-btn');
+  await overlayOpen(page, 'apiKeyCreatedOverlay');
+  await modalSettled(page, 'apiKeyCreatedOverlay');
+  await page.mouse.click(5, 5);
+  await overlayOpen(page, 'apiKeyCreatedOverlay');
+});
+
+test('deleting a booking names it first', async ({ page }) => {
+  const desc = `Named ${RUN}`;
+  await page.click('.fab');
+  await modalSettled(page, 'modalOverlay');
+  await page.fill('#inputAmount', '12,34');
+  await pickAnyCategory(page, 'transaction');
+  await page.fill('#inputDesc', desc);
+  await page.click('#submitBtn');
+  await overlayClosed(page, 'modalOverlay');
+  await page.locator('#transactionList .transaction', { hasText: desc }).click();
+  await overlayOpen(page, 'modalOverlay');
+  await page.click('#deleteBtn');
+  await expect(dialog(page)).toContainText(desc);
+  await expect(dialog(page)).toContainText('12,34');
+  await page.click('.confirm-modal .confirm-yes');
+  await overlayClosed(page, 'modalOverlay');
 });

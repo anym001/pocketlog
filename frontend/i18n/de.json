@@ -59,7 +59,9 @@
   },
   "search": {
     "placeholder": "Buchungen durchsuchen",
-    "label": "Buchungen durchsuchen"
+    "label": "Buchungen durchsuchen",
+    "allMonths": "Alle Monate",
+    "showAll": "Alle Monate"
   },
   "fab": {
     "newTransaction": "Neue Buchung",
@@ -90,6 +92,7 @@
     "setupAlreadyDone": "Die Ersteinrichtung ist bereits abgeschlossen. Bitte neu laden."
   },
   "pwd": {
+    "rules": "Mindestens 12 Zeichen, mit Groß- und Kleinbuchstaben, Zahl und Sonderzeichen.",
     "tooShort": "Das Passwort muss mindestens {n} Zeichen lang sein.",
     "tooLong": "Das Passwort darf höchstens {n} Zeichen lang sein.",
     "needUpper": "Das Passwort braucht mindestens einen Großbuchstaben.",
@@ -179,6 +182,9 @@
     "direction": "Art",
     "directionSaveUp": "Sparen",
     "directionPayDown": "Schulden abbauen",
+    "countedType": "Als gespart zählen",
+    "countedIn": "Einnahmen der Kategorie",
+    "countedOut": "Ausgaben der Kategorie",
     "category": "Kategorie",
     "initialAmount": "Startbetrag",
     "initialSaved": "Bereits gespart",
@@ -222,6 +228,7 @@
     "allCategoriesTaken": "Alle Kategorien haben bereits ein Budget.",
     "spentOf": "{spent} von {limit}",
     "remaining": "Noch {amount} übrig",
+    "remainingNear": "Nur noch {amount} übrig",
     "overBy": "{amount} über dem Limit",
     "categoryTaken": "Diese Kategorie hat bereits ein Budget.",
     "invalidAmount": "Gib ein gültiges Limit größer als null ein.",
@@ -267,8 +274,8 @@
       "monthly": "Alle {n} Monate am {day}.",
       "quarterlyOne": "Quartalsweise am {day}.",
       "quarterly": "Alle {n} Quartale am {day}.",
-      "yearlyOne": "Jährlich am {day}.",
-      "yearly": "Alle {n} Jahre am {day}."
+      "yearlyOne": "Jährlich am {day}. {month}",
+      "yearly": "Alle {n} Jahre am {day}. {month}"
     },
     "weekdays": {
       "mon": "Mo",
@@ -358,15 +365,21 @@
     "removeTagShort": "Tag −",
     "removeTagTitle": "Tags entfernen",
     "delete": "Buchungen löschen",
+    "start": "Auswählen",
     "deleteConfirm": "{n} Buchungen löschen?",
+    "deleteConfirmOne": "1 Buchung löschen?",
     "noTagsToRemove": "Die markierten Buchungen haben keine Tags.",
     "queuedOffline": "Änderung wird synchronisiert, sobald du wieder online bist.",
     "failed": "Sammeländerung fehlgeschlagen.",
     "applied": {
       "set_category": "{n} Buchungen aktualisiert",
+      "set_categoryOne": "1 Buchung aktualisiert",
       "add_tags": "{n} Buchungen aktualisiert",
+      "add_tagsOne": "1 Buchung aktualisiert",
       "remove_tags": "{n} Buchungen aktualisiert",
-      "delete": "{n} Buchungen gelöscht"
+      "remove_tagsOne": "1 Buchung aktualisiert",
+      "delete": "{n} Buchungen gelöscht",
+      "deleteOne": "1 Buchung gelöscht"
     }
   },
   "tx": {
@@ -388,7 +401,6 @@
     "selectAria": "{name}, {amount}",
     "tagFilterAria": "Buchungen mit dem Tag {name} anzeigen",
     "notFound": "Buchung wurde nicht gefunden.",
-    "amountDateRequired": "Gib Betrag und Datum ein.",
     "errAmount": "Gib einen Betrag ein.",
     "errDate": "Wähle ein Datum.",
     "errCategory": "Wähle eine Kategorie.",
@@ -421,6 +433,8 @@
     "rangeTo": "Bis",
     "endAfterStart": "Enddatum muss nach Startdatum liegen.",
     "rangeLabel": "Zeitraum",
+    "prevPeriod": "Vorheriger Zeitraum",
+    "nextPeriod": "Nächster Zeitraum",
     "pickPeriod": "Zeitraum wählen",
     "income": "Einnahmen",
     "expenses": "Ausgaben",
@@ -492,8 +506,10 @@
     "statusOver": "über Ø",
     "perCategory": "Pro Kategorie",
     "colCategory": "Kategorie",
-    "colCurrent": "Aktuell",
-    "basis": "Tag {day} von {total} · Basis: letzte 12 Monate"
+    "colExpected": "Erwartet",
+    "soFar": "bisher {amount}",
+    "basis": "Tag {day} von {total} · Basis: letzte {months} Monate",
+    "basisOne": "Tag {day} von {total} · Basis: letzter Monat"
   },
   "importExport": {
     "export": "Als CSV exportieren",
@@ -502,10 +518,12 @@
     "exampleFilename": "pocketlog-beispiel.csv",
     "exportFailed": "Export fehlgeschlagen",
     "importing": "Wird importiert",
+    "importedOne": "1 Buchung importiert",
     "imported": "{n} Buchungen importiert",
-    "skipped": "{n} übersprungen",
+    "skippedOne": "1 Zeile übersprungen",
+    "skipped": "{n} Zeilen übersprungen",
+    "dedupedOne": "1 Duplikat",
     "deduped": "{n} Duplikate",
-    "errorRows": "{n} Zeilen übersprungen",
     "importFailed": "Import fehlgeschlagen – Verbindung prüfen",
     "rowLabel": "Zeile {row}: {msg}",
     "moreErrors": "+{n} weitere",
@@ -652,8 +670,8 @@
     "label": "Synchronisieren – {status}",
     "offlineSaving": "Offline – Änderungen werden gespeichert",
     "failed": "Synchronisation fehlgeschlagen – Verbindung prüfen",
-    "oneFailed": "1 Buchung konnte nicht gespeichert werden.",
-    "manyFailed": "{n} Buchungen konnten nicht gespeichert werden.",
+    "oneSent": "1 Änderung synchronisiert.",
+    "manySent": "{n} Änderungen synchronisiert.",
     "recoverTitle": "Nicht synchronisiert",
     "recoverOne": "1 Änderung konnte nicht gespeichert werden.",
     "recoverMany": "{n} Änderungen konnten nicht gespeichert werden.",

@@ -135,7 +135,7 @@ via two breakpoints — the breakpoint value lives literally in `@media`
 - **Breakpoints:** `768px` (iPad portrait — sidebar appears), `1024px`
   (iPad landscape / Mac — only larger chart heights, **no** content-width
   changes). The iPhone path < 768 px remains unchanged.
-- **Layout token:** `--app-sidebar-width` (260 px, sidebar width). There is
+- **Layout token:** `--app-sidebar-width` (268 px, sidebar width). There is
   intentionally **no** `--app-max-content` token — lists / tables / panels
   fill the content pane fully (see "Content Width" below).
 - **App shell:** `<main class="app-shell">` wraps header, summary,
@@ -540,10 +540,15 @@ bottom bar** (primary actions). A single-page PWA needs nothing more.
   - The search field appears only where it filters (ledger, categories);
     elsewhere the bottom bar shrinks to the FAB alone. Scope bottom-bar rules
     with `.bottom-bar …` — editors reuse `.search-wrap` for their choosers.
+  - A **text action beside the title** (`.text-btn` in `.view-head`, e.g.
+    "Select" on the ledger) is for a mode or filter of the list below, never
+    for creating. A gesture is never the only way in: multi-select opens with
+    a long press *and* with that button.
   - A list row's tap runs the row's primary action (usually open/drill-in;
     the category view is a quick-entry launcher, so its row books into the
     category). A trailing button is a distinct secondary action with a glyph
-    that names it (category view: receipt = "show bookings"). Never use a ⋮
+    that names it (category view and budget cards: receipt = "show
+    bookings"). Never use a ⋮
     glyph for anything but a menu.
 - **Pickers:** every `<select>` styled with `appearance: none` gets a trailing
   `chevron-down` (`.select-wrap` + `.select-chevron`), the same glyph as the month and
@@ -552,7 +557,9 @@ bottom bar** (primary actions). A single-page PWA needs nothing more.
   Kategorienübersicht and Budgets show the header month switcher, re-render
   on a month change, and are the only views where ←/→ change the month.
   A budget's period (month, quarter or year) follows the viewed month, so
-  past periods are one step back.
+  past periods are one step back. What needs attention comes first: budgets
+  over their limit, then those from 80 % while their period still runs, the
+  rest by name. The warning is worded ("only … left"), not colour alone.
 - **Report range control:** six reports share the Monat/Quartal/Jahr/Eigen
   control plus stepper. Trend is the deliberate exception, with a Von/Bis year
   pair: it compares several years month by month, which a single-period
@@ -569,8 +576,26 @@ bottom bar** (primary actions). A single-page PWA needs nothing more.
 - **Content scrolls under the bar.** Do not hide/show the bar on scroll
   — it disorients more than it saves space.
 
-## Forms: Unsaved Changes & Failed Writes
+## Forms: Field Errors, Unsaved Changes & Failed Writes
 
+- **Invalid input is reported at the field:** label → input → message
+  (`.field-error`), all invalid fields at once, focus on the first, its
+  message scrolled into view, cleared once the field is corrected. Use
+  `showFieldErrors(overlayId, [[fieldId, message], …])` from `core.js`; it
+  creates the message element and the ARIA links. For a category chooser pass
+  the id of its search input (on touch it is not focused: the keyboard would
+  cover the chips). A known server answer about one field (duplicate
+  name, category taken) goes there too; toasts are for everything else.
+- **No guessed category where it is saved unseen:** a new booking (FAB), a new
+  rule and the bulk change open without a chosen category; the most used ones
+  are one tap away. Booking from the category view brings its category along.
+  Goals and budgets keep a suggestion (`CAT_CHOOSERS[ctx].preselect`).
+- **Rules are shown before they are broken:** a new password names its
+  requirements under the field (`.form-hint`, `pwd.rules`).
+- **A delete question names the record** — for a booking title, amount and
+  date (`confirmDeleteTx`).
+- **A dialog holding something shown only once** (a new API key) closes by its
+  buttons alone, not by the backdrop or Esc.
 - **Closing an edited form asks first.** The ✕, the backdrop and Esc all run
   the editor's one close function, which asks "Discard your changes?" when
   the form differs from how it opened. Untouched (or restored) forms close
@@ -584,16 +609,16 @@ bottom bar** (primary actions). A single-page PWA needs nothing more.
   required.
 - **A refused write says what failed and what helps** — "Goal could not be
   saved. Try again later." Always through `toastWriteError(e, key)`; never
-  append `e.message`. Known causes (duplicate name, category taken) keep
-  their own message. Every editor names its own object: no "booking could
+  append `e.message`. Known causes keep their own message, at the field. Every editor names its own object: no "booking could
   not be saved" for a goal.
 - **A write queued offline is confirmed** by `_handleQueuedWrite`: the change
   shows in the list, a toast says it is saved offline, the sync dot turns
   grey.
 - **Waiting writes are sent without asking** when the app opens or comes back
-  to the foreground. A sync nobody asked for stays quiet: only the dot moves,
-  no toast about the missing connection. A write the server refuses is
-  reported either way.
+  to the foreground. A sync nobody asked for stays quiet about a missing
+  connection: only the dot moves, no toast. Its outcome is always told
+  (`toastSyncResult`): how many changes were synced, how many the server
+  refused. "Change", not "transaction" — goals, budgets and rules wait too.
 
 ## Search Fields
 
@@ -621,6 +646,12 @@ FAB). Rules:
   the bottom bar (`.bottom-bar .search-input::-webkit-search-cancel-button`),
   because it duplicated that ✕ in system blue. Choosers inside modals keep
   their native clear.
+- **Amounts count as text:** "50" finds every 50,xx, "12,5" every 12,5x
+  (`_amountMatcher`).
+- **The head above the results** (`.search-head`) states how many bookings the
+  list holds and what they add up to. A drill-down also names the period it
+  covers and offers "All months"; it always covers the period of the number it
+  was opened from (`openDrillDown`, `appState.nav.searchScope`).
 - **Scope / Filter:** when a category filter is needed, render it as a chip
   row **below** the field; no dropdowns inside the field itself.
 - **Recent searches / suggestions:** optional as a list below the field,

@@ -129,6 +129,7 @@ tags            id, user_id FK CASCADE, name VARCHAR(64) — UNIQUE(user_id, nam
 transaction_tags  transaction_id FK CASCADE, tag_id FK CASCADE — PK(both)
 user_settings   user_id PK FK CASCADE, theme, default_view, locale (BCP-47), currency (ISO 4217)
 goals           id, user_id FK CASCADE, name, direction ENUM('save_up','pay_down'),
+                counted_type ENUM('in','out') [which bookings fill it; pay_down always 'out'],
                 category_id FK CASCADE, initial_amount, target_amount DECIMAL(12,2),
                 start_date, icon, color — UNIQUE(user_id, category_id) [1:1 goal↔category]
 budgets         id, user_id FK CASCADE, category_id FK CASCADE, amount DECIMAL(12,2),

@@ -302,11 +302,13 @@
             <input
               type="password"
               id="setupPassword"
+              aria-describedby="setupPasswordHint"
               autocomplete="new-password"
               minlength="12"
               maxlength="128"
               required
             />
+            <p class="form-hint" id="setupPasswordHint" data-i18n="pwd.rules">Mindestens 12 Zeichen, mit Groß- und Kleinbuchstaben, Zahl und Sonderzeichen.</p>
           </div>
           <div class="form-group">
             <label for="setupPasswordConfirm" data-i18n="auth.passwordRepeat">Passwort wiederholen</label>
@@ -338,11 +340,13 @@
             <input
               type="password"
               id="forcePwNew"
+              aria-describedby="forcePwNewHint"
               autocomplete="new-password"
               minlength="12"
               maxlength="128"
               required
             />
+            <p class="form-hint" id="forcePwNewHint" data-i18n="pwd.rules">Mindestens 12 Zeichen, mit Groß- und Kleinbuchstaben, Zahl und Sonderzeichen.</p>
           </div>
           <div class="form-group">
             <label for="forcePwConfirm" data-i18n="auth.newPasswordRepeat">Neues Passwort wiederholen</label>
@@ -1002,6 +1006,8 @@
          .report-head (title + range subtitle) in the same spot and style. -->
     <div class="view-head" id="viewHead">
       <h2 class="view-title" id="viewTitle" data-i18n="nav.transactions">Buchungsübersicht</h2>
+      <!-- Visible way into multi-select, next to the long press. -->
+      <button type="button" class="text-btn" id="selectBtn" data-action="enterSelectionMode" data-i18n="selection.start" hidden>Auswählen</button>
     </div>
 
     <!-- SUMMARY -->
@@ -1023,6 +1029,16 @@
 
     <!-- SEARCH PANEL -->
     <div class="panel" id="panel-search">
+      <!-- What the list below holds: hits, totals, and the period a
+           drill-down covers (_renderSearchHead in ledger.js). -->
+      <div class="search-head">
+        <div class="search-head-text" role="status">
+          <p class="search-head-scope" id="searchScope" hidden></p>
+          <p id="searchCount"></p>
+        </div>
+        <button type="button" class="text-btn" id="searchAllBtn" data-action="searchAllMonths" data-i18n="search.showAll" hidden>Alle Monate</button>
+        <button type="button" class="text-btn" id="searchSelectBtn" data-action="enterSelectionMode" data-i18n="selection.start" hidden>Auswählen</button>
+      </div>
       <div id="searchResultsList"></div>
     </div>
 
@@ -1046,24 +1062,24 @@
           <button role="tab" type="button" aria-selected="false" data-kind="custom" data-action="setRangeKind" data-args='["custom"]' data-i18n="reports.rangeCustom">Eigen</button>
         </div>
         <div class="range-stepper" id="rangeStepper">
-          <button type="button" data-action="shiftRange" data-args="[-1]" aria-label="Zurück" data-i18n-attr="aria-label:common.back">
+          <button type="button" data-action="shiftRange" data-args="[-1]" aria-label="Vorheriger Zeitraum" data-i18n-attr="aria-label:reports.prevPeriod">
             <svg class="ui-icon" aria-hidden="true"><use href="#icon-chevron-left" /></svg>
           </button>
           <button type="button" class="range-stepper-label" id="rangeStepperLabel" data-action="toggleRangePicker" aria-haspopup="dialog" aria-expanded="false" aria-controls="rangePicker">
             <span id="rangeStepperLabelText"></span>
             <svg class="ui-icon month-label-chevron" aria-hidden="true"><use href="#icon-chevron-down" /></svg>
           </button>
-          <button type="button" data-action="shiftRange" data-args="[1]" aria-label="Vor" data-i18n-attr="aria-label:header.nextMonth">
+          <button type="button" data-action="shiftRange" data-args="[1]" aria-label="Nächster Zeitraum" data-i18n-attr="aria-label:reports.nextPeriod">
             <svg class="ui-icon" aria-hidden="true"><use href="#icon-chevron-right" /></svg>
           </button>
           <!-- Period jump popover (month grid / year grid), reuses .month-picker. -->
           <div class="month-picker" id="rangePicker" role="dialog" aria-label="Zeitraum wählen" data-i18n-attr="aria-label:reports.pickPeriod" hidden>
             <div class="month-picker-year">
-              <button type="button" class="mp-step" data-action="stepRangePicker" data-args="[-1]" aria-label="Zurück" data-i18n-attr="aria-label:common.back">
+              <button type="button" class="mp-step" data-action="stepRangePicker" data-args="[-1]" aria-label="Vorheriges Jahr" data-i18n-attr="aria-label:header.prevYear">
                 <svg class="ui-icon" aria-hidden="true"><use href="#icon-chevron-left" /></svg>
               </button>
               <span class="mp-year" id="rangePickerYearLabel" aria-live="polite"></span>
-              <button type="button" class="mp-step" data-action="stepRangePicker" data-args="[1]" aria-label="Vor" data-i18n-attr="aria-label:header.nextMonth">
+              <button type="button" class="mp-step" data-action="stepRangePicker" data-args="[1]" aria-label="Nächstes Jahr" data-i18n-attr="aria-label:header.nextYear">
                 <svg class="ui-icon" aria-hidden="true"><use href="#icon-chevron-right" /></svg>
               </button>
             </div>
@@ -1206,21 +1222,15 @@
               pattern="[0-9]*[.,]?[0-9]{0,2}"
               autocomplete="off"
               enterkeyhint="done"
-              aria-describedby="errAmount"
               data-action-blur="normalizeAmountInput"
-              data-action-input="clearBookingFieldError" data-args='["inputAmount"]'
             />
-            <p class="field-error" id="errAmount" role="alert" hidden></p>
           </div>
           <div class="form-group">
             <label for="inputDate" data-i18n="tx.date">Datum</label>
             <input
               type="date"
               id="inputDate"
-              aria-describedby="errDate"
-              data-action-change="clearBookingFieldError" data-args='["inputDate"]'
             />
-            <p class="field-error" id="errDate" role="alert" hidden></p>
           </div>
           <div class="form-group">
             <label id="catSearchLabel" for="catSearch" data-i18n="tx.category">Kategorie</label>
@@ -1250,7 +1260,6 @@
                  accent, so nothing is listed twice. -->
             <div class="cat-suggestions" id="catSuggestions" role="group" aria-labelledby="catSearchLabel"></div>
             <p class="cat-chooser-hint" id="catSuggestionsHint" role="status" hidden></p>
-            <p class="field-error" id="errCat" role="alert" hidden></p>
           </div>
           <div class="form-group">
             <label for="inputDesc" data-i18n="tx.notes">Beschreibung</label>
@@ -1496,6 +1505,16 @@
               <select id="goalEditDirection" data-action-change="onGoalDirectionChange">
                 <option value="save_up" data-i18n="goals.directionSaveUp">Sparen</option>
                 <option value="pay_down" data-i18n="goals.directionPayDown">Schulden abbauen</option>
+              </select>
+              <svg class="ui-icon select-chevron" aria-hidden="true"><use href="#icon-chevron-down" /></svg>
+            </div>
+          </div>
+          <div class="form-group" id="goalCountedTypeGroup">
+            <label for="goalEditCountedType" data-i18n="goals.countedType">Als gespart zählen</label>
+            <div class="select-wrap">
+              <select id="goalEditCountedType" data-action-change="onGoalDirectionChange">
+                <option value="in" data-i18n="goals.countedIn">Einnahmen der Kategorie</option>
+                <option value="out" data-i18n="goals.countedOut">Ausgaben der Kategorie</option>
               </select>
               <svg class="ui-icon select-chevron" aria-hidden="true"><use href="#icon-chevron-down" /></svg>
             </div>
@@ -1878,10 +1897,12 @@
             <input
               type="password"
               id="pwModalNew"
+              aria-describedby="pwModalNewHint"
               autocomplete="new-password"
               minlength="12"
               maxlength="128"
             />
+            <p class="form-hint" id="pwModalNewHint" data-i18n="pwd.rules">Mindestens 12 Zeichen, mit Groß- und Kleinbuchstaben, Zahl und Sonderzeichen.</p>
           </div>
           <div class="form-group">
             <label for="pwModalConfirm" data-i18n="auth.newPasswordRepeat">Neues Passwort wiederholen</label>
@@ -1927,10 +1948,12 @@
             <input
               type="password"
               id="adminCreatePassword"
+              aria-describedby="adminCreatePasswordHint"
               autocomplete="new-password"
               minlength="12"
               maxlength="128"
             />
+            <p class="form-hint" id="adminCreatePasswordHint" data-i18n="pwd.rules">Mindestens 12 Zeichen, mit Groß- und Kleinbuchstaben, Zahl und Sonderzeichen.</p>
           </div>
           <p class="confirm-msg" data-i18n="users.mustChangeHint">
             Der Benutzer muss sich beim ersten Login ein eigenes Passwort vergeben.
@@ -1959,10 +1982,12 @@
             <input
               type="password"
               id="adminResetPwInput"
+              aria-describedby="adminResetPwInputHint"
               autocomplete="new-password"
               minlength="12"
               maxlength="128"
             />
+            <p class="form-hint" id="adminResetPwInputHint" data-i18n="pwd.rules">Mindestens 12 Zeichen, mit Groß- und Kleinbuchstaben, Zahl und Sonderzeichen.</p>
           </div>
           <p class="confirm-msg" data-i18n="users.resetMustChangeHint">
             Der Benutzer muss das Passwort beim nächsten Login erneut ändern.
@@ -2018,8 +2043,9 @@
       </div>
     </div>
 
-    <!-- API KEY: ANZEIGEN (einmalig) -->
-    <div class="modal-overlay" id="apiKeyCreatedOverlay" data-action="closeOnBackdrop" data-args='["@event", "closeApiKeyCreatedModal"]'>
+    <!-- API KEY: ANZEIGEN (einmalig). No backdrop dismiss: a stray tap would
+         lose a key that is never shown again. -->
+    <div class="modal-overlay" id="apiKeyCreatedOverlay">
       <div class="modal" role="dialog" aria-modal="true" aria-labelledby="apiKeyCreatedTitle">
         <div class="modal-header">
           <button class="modal-cancel-btn" data-action="closeApiKeyCreatedModal" aria-label="Schließen" data-i18n-attr="aria-label:common.close">
