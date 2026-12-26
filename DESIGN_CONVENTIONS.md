@@ -591,9 +591,10 @@ bottom bar** (primary actions). A single-page PWA needs nothing more.
   shows in the list, a toast says it is saved offline, the sync dot turns
   grey.
 - **Waiting writes are sent without asking** when the app opens or comes back
-  to the foreground. A sync nobody asked for stays quiet: only the dot moves,
-  no toast about the missing connection. A write the server refuses is
-  reported either way.
+  to the foreground. A sync nobody asked for stays quiet about a missing
+  connection: only the dot moves, no toast. Its outcome is always told
+  (`toastSyncResult`): how many changes were synced, how many the server
+  refused. "Change", not "transaction" — goals, budgets and rules wait too.
 
 ## Search Fields
 

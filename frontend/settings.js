@@ -237,6 +237,16 @@ function _retrySyncLater() {
   }, SYNC_RETRY_DELAYS_MS[sync.retries++]);
 }
 
+// What a replay did, told once the server has answered: the waiting writes were
+// made earlier, often in a previous visit, so their arrival needs a word. Shared
+// by the page's own pass and the worker's (SYNC_DONE).
+function toastSyncResult(sent, failed) {
+  if (sent > 0) toast(sent === 1 ? tr('sync.oneSent') : tr('sync.manySent', { n: sent }));
+  if (failed > 0) {
+    toast(failed === 1 ? tr('sync.recoverOne') : tr('sync.recoverMany', { n: failed }), 'error');
+  }
+}
+
 async function _syncPass() {
   const btn = document.getElementById('syncBtn');
   const dot = document.getElementById('syncDot');
@@ -280,6 +290,8 @@ async function _syncPass() {
   // broke off, yet the server answers now. Go again once, or the writes would
   // wait for the next sync.
   if (interrupted) await drain();
+  // Before any early return below: a pass that broke off has sent some, too.
+  toastSyncResult(flushed, failed);
 
   if (!networkErr && appState.boot.authPending) {
     // The server answers again: confirm the instant start's session now
@@ -326,10 +338,6 @@ async function _syncPass() {
   appState.sync.retries = 0;
   setSyncBadge(0);
   setSyncAria(tr('sync.synced'));
-  if (failed > 0) {
-    const msg = failed === 1 ? tr('sync.oneFailed') : tr('sync.manyFailed', { n: failed });
-    toast(msg, 'error');
-  }
   if (flushed > 0 || failed > 0 || busy || appState.sync.handedOff) {
     appState.sync.handedOff = false;
     await refreshDomainAfterSync();
@@ -805,11 +813,7 @@ document.addEventListener('keydown', (e) => {
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.addEventListener('message', (ev) => {
     if (ev.data?.type === 'SYNC_DONE') {
-      const failed = ev.data.failed || 0;
-      if (failed > 0) {
-        const msg = failed === 1 ? tr('sync.oneFailed') : tr('sync.manyFailed', { n: failed });
-        toast(msg, 'error');
-      }
+      toastSyncResult(ev.data.ok || 0, ev.data.failed || 0);
       refreshDomainAfterSync();
       updateSyncBadge();
       updateFailedNotice();

@@ -334,9 +334,15 @@ test.describe('changes left waiting from an earlier visit', () => {
     const name = `Reopened ${RUN}`;
     await leaveOneWaiting(page, name);
     await setWorkerOnline(page, true);
+    // Watched from before the reload: the toast only stays for a few seconds.
+    // Either language: the reload brings the account's own locale back.
+    const told = expect(page.locator('#toastHost .toast')).toHaveText([
+      /^1 (Änderung synchronisiert|change synced)\.$/,
+    ]);
     await page.reload();
     await expect.poll(() => onServer(page, name)).toBe(1);
     await expect(page.locator('#syncBadge')).toBeHidden();
+    await told;
     await expect
       .poll(() => page.evaluate((n) => appState.recurring.rules.some((r) => r.name === n), name))
       .toBe(true);
