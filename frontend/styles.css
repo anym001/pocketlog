@@ -211,7 +211,7 @@
            AND the matchMedia() calls in app.js.
            Breakpoints: 768px (tablet, sidebar appears) — 1024px (desktop,
            wider content + larger charts). */
-        --app-sidebar-width: 260px;
+        --app-sidebar-width: 268px;
 
         /* Layering — semantic z-index tiers. Intra-component stacks
        (cards, transactions) keep literal 1/2. */
@@ -457,6 +457,7 @@
         background: transparent;
         border: none;
         width: fit-content;
+        min-width: 0;
       }
       /* Direct children only — the two month arrows and the label trigger.
          Buttons inside the picker popover (.month-picker) must not inherit the
@@ -509,7 +510,8 @@
         font-weight: 600;
         color: var(--text);
         text-align: center;
-        white-space: nowrap;
+        /* "Dezember 2026" breaks before the year at large type. */
+        white-space: normal;
       }
       /* Smallest phones: give the arrows the room the label and gaps take. */
       @media (max-width: 359px) {
@@ -519,7 +521,7 @@
         }
         .month-nav > .month-label {
           min-width: 0;
-          padding: var(--space-4);
+          padding: var(--space-4) 0;
         }
       }
       @media (hover: hover) and (pointer: fine) {
@@ -1039,11 +1041,34 @@
       .budget-card .goal-progress-fill {
         background: var(--green);
       }
+      /* Nearly used up: the accent, plus the wording ("only … left"). */
+      .budget-card.near .goal-progress-fill {
+        background: var(--accent);
+      }
+      .budget-card.near .goal-card-sub {
+        color: var(--accent-text);
+        font-weight: 600;
+      }
+      /* Full tap size without making the card's head taller. */
+      .budget-card .cat-view-list {
+        margin-block: calc(-1 * var(--space-8));
+        margin-left: calc(-1 * var(--space-8));
+      }
       .budget-card.over .goal-progress-fill {
         background: var(--red);
       }
       .budget-card.over .goal-card-primary {
         color: var(--red);
+      }
+      /* Period under the name: beside it, a phone left the name no room. */
+      .budget-card-title {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      .budget-card-title .goal-card-name {
+        flex: none;
       }
       .budget-card-period {
         font-size: var(--fs-caption);
@@ -1469,6 +1494,8 @@
       }
       .search-wrap {
         flex: 1;
+        /* Shrinks at large type instead of pushing the FAB off screen. */
+        min-width: 0;
         display: flex;
         align-items: center;
         gap: var(--space-8);
@@ -1606,6 +1633,7 @@
         font-size: var(--fs-callout);
         color: var(--text);
       }
+      .text-btn,
       .selection-all {
         border: none;
         background: none;
@@ -1618,6 +1646,10 @@
         padding: var(--space-4) var(--space-8);
         border-radius: var(--r-sm);
       }
+      .text-btn[hidden] {
+        display: none;
+      }
+      .text-btn:focus-visible,
       .selection-all:focus-visible {
         outline: none;
         box-shadow: var(--focus-ring);
@@ -3145,7 +3177,54 @@
          every view. .view-head sits above the summary for the ledger
          views; reports render the same look in their own .report-head. */
       .view-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        /* Wraps instead of overflowing on small phones and at large type. */
+        flex-wrap: wrap;
+        gap: var(--space-4);
         padding: var(--space-8) var(--space-20) var(--space-4);
+      }
+      .view-head .view-title {
+        min-width: 0;
+        hyphens: auto;
+        overflow-wrap: anywhere;
+      }
+      /* A text action beside a title: full tap height without making the row
+         taller, its text flush with the content edge. */
+      .view-head .text-btn,
+      .search-head .text-btn {
+        flex-shrink: 0;
+        margin-block: calc(-1 * var(--space-10));
+        margin-right: calc(-1 * var(--space-8));
+        margin-left: auto;
+      }
+      /* Kept in place while selecting, so the list doesn't jump. */
+      body.selecting .view-head .text-btn,
+      body.selecting .search-head .text-btn {
+        visibility: hidden;
+      }
+      .search-head {
+        display: flex;
+        align-items: center;
+        gap: var(--space-8);
+        padding: var(--space-8) 0;
+        font-size: var(--fs-footnote);
+        color: var(--text2);
+      }
+      .search-head p {
+        margin: 0;
+      }
+      .search-head-text {
+        flex: 1;
+        min-width: 0;
+      }
+      .search-head-scope {
+        font-weight: 600;
+        color: var(--text);
+      }
+      .search-head-scope[hidden] {
+        display: none;
       }
       body.in-report .view-head,
       body.searching .view-head {
@@ -3404,6 +3483,18 @@
       .range-custom-field > span {
         color: var(--text3);
         font-weight: 500;
+      }
+      /* Phones: the label sits above its date, so both fields fit the width. */
+      @media (max-width: 429px) {
+        .range-custom:not(.trend-year-picker) {
+          border-radius: var(--r-lg);
+        }
+        .range-custom:not(.trend-year-picker) .range-custom-field {
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 0;
+          padding-block: var(--space-4);
+        }
       }
       /* Two date fields don't fit side by side on the smallest phones. */
       @media (max-width: 359px) {
@@ -3895,6 +3986,13 @@
       }
       /* Sits under the amount it judges; a column of its own overflowed the
          card at 390 px. */
+      /* Booked so far, under the category name (aligned past its dot). */
+      .forecast-sofar {
+        display: block;
+        padding-left: calc(var(--space-10) + var(--space-8));
+        font-size: var(--fs-caption);
+        color: var(--text3);
+      }
       .forecast-status {
         display: block;
         font-family: var(--font-body);
@@ -4112,8 +4210,14 @@
         text-align: start;
         cursor: pointer;
       }
-      .recurring-card.is-inactive {
+      /* Paused or ended: quieter, but still readable text (dimming the whole
+         card fell to 2.2:1). */
+      .recurring-card.is-inactive .recurring-card-icon {
         opacity: 0.55;
+      }
+      .recurring-card.is-inactive .recurring-card-name,
+      .recurring-card.is-inactive .recurring-card-amount {
+        color: var(--text3);
       }
       .recurring-card-main:focus-visible {
         outline: none;

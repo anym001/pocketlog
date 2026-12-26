@@ -178,6 +178,9 @@ const appState = {
     searchQuery: '',
     categoryFilterId: null,
     tagFilterName: null,
+    // The period a drill-down covers: { label, from, to }. No from/to = all
+    // bookings; null = the month being viewed (ledger.js openDrillDown).
+    searchScope: null,
     infoPanelSeq: 0,
     goalRelayoutTimer: null,
   },

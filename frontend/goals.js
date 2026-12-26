@@ -283,28 +283,22 @@ async function saveGoalEdit() {
   const initial = _goalAmountValue('goalEditInitial', { optional: direction === 'save_up' });
   const target = _goalAmountValue('goalEditTarget', { optional: direction === 'pay_down' });
   const startDate = document.getElementById('goalEditStartDate').value;
-  if (!name) {
-    toast(tr('common.nameRequired'), 'error');
-    return;
-  }
-  if (!Number.isInteger(categoryId)) {
-    toast(tr('goals.needCategory'), 'error');
-    return;
-  }
-  if (Number.isNaN(initial) || Number.isNaN(target) || !startDate) {
-    toast(tr('goals.invalidAmounts'), 'error');
-    return;
-  }
-  // Mirror the backend cross-field rules so the user gets an inline
-  // hint instead of a raw 422.
-  if (direction === 'save_up' && target <= initial) {
-    toast(tr('goals.saveTargetTooLow'), 'error');
-    return;
-  }
-  if (direction === 'pay_down' && (initial <= 0 || target >= initial)) {
-    toast(tr('goals.debtTargetInvalid'), 'error');
-    return;
-  }
+  // The amount rules mirror the backend's, so they show up at the field
+  // instead of as a raw 422.
+  const saving = direction === 'save_up';
+  const invalid = showFieldErrors('goalModalOverlay', [
+    !name && ['goalEditName', tr('common.nameRequired')],
+    !Number.isInteger(categoryId) && ['goalCatSearch', tr('tx.errCategory')],
+    Number.isNaN(initial)
+      ? ['goalEditInitial', tr('tx.errAmount')]
+      : !saving &&
+        (initial <= 0 || target >= initial) && ['goalEditInitial', tr('goals.debtTargetInvalid')],
+    Number.isNaN(target)
+      ? ['goalEditTarget', tr('tx.errAmount')]
+      : saving && target <= initial && ['goalEditTarget', tr('goals.saveTargetTooLow')],
+    !startDate && ['goalEditStartDate', tr('tx.errDate')],
+  ]);
+  if (invalid) return;
   const payload = {
     name,
     direction,
@@ -330,7 +324,7 @@ async function saveGoalEdit() {
     if (appState.nav.activePanel === 'goals') await renderGoalsView();
   } catch (e) {
     if (e.message && e.message.includes('409')) {
-      toast(tr('goals.categoryTaken'), 'error');
+      showFieldErrors('goalModalOverlay', [['goalCatSearch', tr('goals.categoryTaken')]]);
     } else if (e.message && e.message.includes('422')) {
       toast(tr('goals.invalidAmounts'), 'error');
     } else {

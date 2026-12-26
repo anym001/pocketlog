@@ -284,6 +284,22 @@ function _netDirection(net) {
   return cents > 0 ? 'in' : cents < 0 ? 'out' : null;
 }
 
+// Does an amount match what was typed into the search? "12" finds 12,00 to
+// 12,99, "12,5" finds 12,50 to 12,59, "1.234,56" exactly that. Null when the
+// query isn't an amount.
+function _amountMatcher(query, sep) {
+  const q = String(query || '').replace(/[\s\u00a0€$£¥+\-−]/g, '');
+  if (!/^\d[\d.,]*$/.test(q)) return null;
+  const value = _parseAmountWith(q, sep);
+  if (Number.isNaN(value)) return null;
+  const decimals = q.match(/[.,](\d{1,2})$/)?.[1].length || 0;
+  const wanted = value.toFixed(decimals);
+  return (amount) => {
+    const text = Number(amount).toFixed(2);
+    return decimals ? text.startsWith(wanted) : text.slice(0, -3) === wanted;
+  };
+}
+
 // Filter a transaction pool by an active drill-down (category or tag) or a
 // pre-lowercased text query (displayed title, category name, tags). Mirrors
 // the search panel's behaviour: a drill-down filter short-circuits the text
@@ -292,15 +308,18 @@ function _netDirection(net) {
 // the name of a booking's source rule — passed in as functions so this stays
 // free of app state and I18N. A booking without a description is matched on
 // its rule name, because that is the title the row shows (see _txTitle).
+// `amountMatches` comes from _amountMatcher when the query is an amount.
 function _filterTransactions(
   pool,
   { query, categoryFilterId, tagFilterName },
   catNameById,
   ruleNameById = () => '',
+  amountMatches = null,
 ) {
   return pool.filter((t) => {
     if (categoryFilterId != null) return t.category_id === categoryFilterId;
     if (tagFilterName != null) return Array.isArray(t.tags) && t.tags.includes(tagFilterName);
+    if (amountMatches && amountMatches(t.amount)) return true;
     const desc = (t.desc || '').trim();
     if (desc.toLowerCase().includes(query)) return true;
     if (!desc && t.source_rule_id != null) {
@@ -452,10 +471,15 @@ function _passwordErrorKey(data) {
 // keeps a mostly-broken file from rendering thousands of error rows.
 function _importReport(result, cap = 10) {
   const errs = result.errors || [];
-  const summary = [{ key: 'importExport.imported', params: { n: result.imported } }];
-  if (result.skipped) summary.push({ key: 'importExport.skipped', params: { n: result.skipped } });
-  if (result.deduped) summary.push({ key: 'importExport.deduped', params: { n: result.deduped } });
-  if (errs.length) summary.push({ key: 'importExport.errorRows', params: { n: errs.length } });
+  const summary = [];
+  const add = (key, n) =>
+    summary.push({ key: `importExport.${key}${n === 1 ? 'One' : ''}`, params: { n } });
+  add('imported', result.imported);
+  // The rows with an error are among the skipped ones; the list below the
+  // summary names them.
+  const skipped = Math.max(result.skipped || 0, errs.length);
+  if (skipped) add('skipped', skipped);
+  if (result.deduped) add('deduped', result.deduped);
   return {
     ok: result.imported > 0,
     summary,
@@ -501,6 +525,7 @@ if (typeof module !== 'undefined' && module.exports) {
     _formatAmountWith,
     _compareUsage,
     _defaultBookingDate,
+    _amountMatcher,
     _filterTransactions,
     _txTitle,
     _withSign,

@@ -14,6 +14,7 @@ const {
   _formatAmountWith,
   _compareUsage,
   _defaultBookingDate,
+  _amountMatcher,
   _filterTransactions,
   _txTitle,
   _withSign,
@@ -351,6 +352,34 @@ describe('recurring schedule math', () => {
   });
 });
 
+describe('_amountMatcher', () => {
+  const hits = (query, sep, amounts) => {
+    const matches = _amountMatcher(query, sep);
+    return matches && amounts.filter(matches);
+  };
+
+  it('a whole number finds every amount with that many units', () => {
+    expect(hits('50', ',', [50, 50.99, 5, 500, 150, 49.99])).toEqual([50, 50.99]);
+  });
+
+  it('decimals narrow it down', () => {
+    expect(hits('12,5', ',', [12.5, 12.59, 12.05, 12.49])).toEqual([12.5, 12.59]);
+    expect(hits('12,05', ',', [12.5, 12.05])).toEqual([12.05]);
+  });
+
+  it('accepts grouping, currency signs and a leading sign', () => {
+    expect(hits('1.234,56 €', ',', [1234.56, 1234])).toEqual([1234.56]);
+    expect(hits('1,234.56', '.', [1234.56])).toEqual([1234.56]);
+    expect(hits('−12,50', ',', [12.5])).toEqual([12.5]);
+  });
+
+  it('is null for anything that is not an amount', () => {
+    for (const q of ['', '€', 'Miete', '3 Zimmer']) {
+      expect(_amountMatcher(q, ',')).toBeNull();
+    }
+  });
+});
+
 describe('_filterTransactions', () => {
   const catNames = { 1: 'Wohnen', 2: 'Freizeit' };
   const lookup = (id) => catNames[id] || 'Sonstiges';
@@ -383,6 +412,20 @@ describe('_filterTransactions', () => {
       lookup,
     );
     expect(none).toEqual([]);
+  });
+
+  it('an amount matcher adds hits to the text query', () => {
+    const pool = [
+      { category_id: 1, desc: 'Miete', tags: [], amount: 50 },
+      { category_id: 2, desc: 'Lauf über 50 km', tags: [], amount: 12 },
+      { category_id: 2, desc: 'Kino', tags: [], amount: 12 },
+    ];
+    const state = { query: '50', categoryFilterId: null, tagFilterName: null };
+    expect(_filterTransactions(pool, state, lookup)).toEqual([pool[1]]);
+    expect(_filterTransactions(pool, state, lookup, undefined, (amount) => amount === 50)).toEqual([
+      pool[0],
+      pool[1],
+    ]);
   });
 
   it('text query matches description, category name and tags', () => {
@@ -582,13 +625,20 @@ describe('_importReport', () => {
   it('reports not-ok when nothing was imported', () => {
     const r = _importReport({ imported: 0, skipped: 1, deduped: 0, errors: [] });
     expect(r.ok).toBe(false);
-    expect(r.summary.map((s) => s.key)).toEqual(['importExport.imported', 'importExport.skipped']);
+    expect(r.summary.map((s) => s.key)).toEqual([
+      'importExport.imported',
+      'importExport.skippedOne',
+    ]);
   });
 
   it('caps the row errors and counts the overflow', () => {
     const errors = Array.from({ length: 12 }, (_, i) => ({ row: i + 2, code: 'row_invalid' }));
     const r = _importReport({ imported: 0, skipped: 12, deduped: 0, errors });
-    expect(r.summary.map((s) => s.key)).toContain('importExport.errorRows');
+    // The rows with an error are the skipped rows: counted once, not twice.
+    expect(r.summary).toEqual([
+      { key: 'importExport.imported', params: { n: 0 } },
+      { key: 'importExport.skipped', params: { n: 12 } },
+    ]);
     expect(r.rowErrors).toHaveLength(10);
     expect(r.rowErrors[0]).toEqual({ row: 2, code: 'row_invalid', params: {} });
     expect(r.moreErrors).toBe(2);

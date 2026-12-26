@@ -765,14 +765,17 @@ function _breakdownCategories(body, txs, controls) {
 
 // The ledger search filtered to one category or tag over the report range —
 // the detail report's "show in the ledger" link, where bulk actions live.
-async function drillDownCategory(catId) {
-  appState.reports.searchExitTarget = 'charts';
-  appState.nav.categoryFilterId = catId;
-  const { from, to } = appState.reports.range;
-  appState.ledger.all = await loadRangeTxs(from, to);
-  document.body.classList.add('searching');
-  await _setSearchPanelActive(true);
-  applySearch();
+async function drillDown(entity) {
+  const { from, to, kind } = appState.reports.range;
+  await openDrillDown({
+    ...(entity.kind === 'category' ? { categoryId: entity.catId } : { tagName: entity.name }),
+    scope: {
+      from,
+      to,
+      label: kind === 'custom' ? `${fmtDate(from)} – ${fmtDate(to)}` : _rangeStepperLabel(),
+    },
+    exitTo: 'charts',
+  });
 }
 
 // ── REPORTS — TAGS ────────────────────────────────────────────────────────────
@@ -861,16 +864,6 @@ function _bindTagDrill(scope) {
     el.addEventListener('click', () => openDetail(id));
     el.addEventListener('keydown', (ev) => handleRowActivate(ev, () => openDetail(id)));
   });
-}
-
-async function drillDownTag(name) {
-  appState.reports.searchExitTarget = 'charts';
-  appState.nav.tagFilterName = name;
-  const { from, to } = appState.reports.range;
-  appState.ledger.all = await loadRangeTxs(from, to);
-  document.body.classList.add('searching');
-  await _setSearchPanelActive(true);
-  applySearch();
 }
 
 // ── REPORTS — ENTITY PICKER ───────────────────────────────────────────────────
@@ -1074,9 +1067,7 @@ function setDetailSort(mode) {
 
 function detailToLedger() {
   const entity = _trendEntityFromId(appState.reports.detail.selection[0]);
-  if (!entity) return;
-  if (entity.kind === 'category') drillDownCategory(entity.catId);
-  else drillDownTag(entity.name);
+  if (entity) drillDown(entity);
 }
 
 function _detailKpisMarkup(sum) {
@@ -1737,7 +1728,7 @@ async function renderReportForecast(body, rangeTxs) {
           <div class="report-section">
             <h3 class="report-section-title">${tr('forecast.perCategory')}</h3>
             <table class="forecast-table">
-              <thead><tr><th>${tr('forecast.colCategory')}</th><th class="num">${avgColLabel}</th><th class="num">${tr('forecast.colCurrent')}</th></tr></thead>
+              <thead><tr><th>${tr('forecast.colCategory')}</th><th class="num">${avgColLabel}</th><th class="num">${tr('forecast.colExpected')}</th></tr></thead>
               <tbody>
                 ${rows
                   .map((r) => {
@@ -1746,9 +1737,9 @@ async function renderReportForecast(body, rangeTxs) {
                     const s = statusFor(r);
                     return `<tr class="is-clickable" role="button" tabindex="0"
                     data-action="openDetail" data-args='["cat:${r.catId}"]'>
-                    <td><span class="forecast-cat-name"><span class="forecast-cat-dot" style="background:${cat.color}"></span>${_escText(cat.name)}</span></td>
+                    <td><span class="forecast-cat-name"><span class="forecast-cat-dot" style="background:${cat.color}"></span>${_escText(cat.name)}</span><span class="forecast-sofar">${_escText(tr('forecast.soFar', { amount: fmtCurrency(r.current) }))}</span></td>
                     <td class="num">${fmtCurrency(r.avg)}</td>
-                    <td class="num">${fmtCurrency(r.current)}<span class="forecast-status ${s.cls}">${s.label}</span></td>
+                    <td class="num">${fmtCurrency(r.projected)}<span class="forecast-status ${s.cls}">${s.label}</span></td>
                   </tr>`;
                   })
                   .join('')}

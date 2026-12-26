@@ -59,7 +59,9 @@
   },
   "search": {
     "placeholder": "Search transactions",
-    "label": "Search transactions"
+    "label": "Search transactions",
+    "allMonths": "All months",
+    "showAll": "All months"
   },
   "fab": {
     "newTransaction": "New transaction",
@@ -90,6 +92,7 @@
     "setupAlreadyDone": "First-time setup is already complete. Please reload."
   },
   "pwd": {
+    "rules": "At least 12 characters, with upper and lower case letters, a number and a symbol.",
     "tooShort": "The password must be at least {n} characters long.",
     "tooLong": "The password must be at most {n} characters long.",
     "needUpper": "The password needs at least one uppercase letter.",
@@ -225,6 +228,7 @@
     "allCategoriesTaken": "Every category already has a budget.",
     "spentOf": "{spent} of {limit}",
     "remaining": "{amount} remaining",
+    "remainingNear": "Only {amount} remaining",
     "overBy": "{amount} over budget",
     "categoryTaken": "This category already has a budget.",
     "invalidAmount": "Please enter a valid limit greater than zero.",
@@ -270,8 +274,8 @@
       "monthly": "Every {n} months on day {day}",
       "quarterlyOne": "Quarterly on day {day}",
       "quarterly": "Every {n} quarters on day {day}",
-      "yearlyOne": "Yearly on day {day}",
-      "yearly": "Every {n} years on day {day}"
+      "yearlyOne": "Yearly on {day} {month}",
+      "yearly": "Every {n} years on {day} {month}"
     },
     "weekdays": {
       "mon": "Mon",
@@ -361,15 +365,21 @@
     "removeTagShort": "Tag −",
     "removeTagTitle": "Remove tags",
     "delete": "Delete transactions",
+    "start": "Select",
     "deleteConfirm": "Delete {n} transactions?",
+    "deleteConfirmOne": "Delete 1 transaction?",
     "noTagsToRemove": "The selected transactions have no tags.",
     "queuedOffline": "Change will sync once you’re back online.",
     "failed": "Bulk action failed.",
     "applied": {
       "set_category": "{n} transactions updated",
+      "set_categoryOne": "1 transaction updated",
       "add_tags": "{n} transactions updated",
+      "add_tagsOne": "1 transaction updated",
       "remove_tags": "{n} transactions updated",
-      "delete": "{n} transactions deleted"
+      "remove_tagsOne": "1 transaction updated",
+      "delete": "{n} transactions deleted",
+      "deleteOne": "1 transaction deleted"
     }
   },
   "tx": {
@@ -391,7 +401,6 @@
     "selectAria": "{name}, {amount}",
     "tagFilterAria": "Show transactions tagged {name}",
     "notFound": "Transaction not found.",
-    "amountDateRequired": "Enter an amount and a date.",
     "errAmount": "Enter an amount.",
     "errDate": "Pick a date.",
     "errCategory": "Pick a category.",
@@ -424,6 +433,8 @@
     "rangeTo": "To",
     "endAfterStart": "The end date must be after the start date.",
     "rangeLabel": "Period",
+    "prevPeriod": "Previous period",
+    "nextPeriod": "Next period",
     "pickPeriod": "Choose period",
     "income": "Income",
     "expenses": "Expenses",
@@ -495,7 +506,8 @@
     "statusOver": "over avg",
     "perCategory": "Per category",
     "colCategory": "Category",
-    "colCurrent": "Current",
+    "colExpected": "Expected",
+    "soFar": "{amount} so far",
     "basis": "Day {day} of {total} · based on the last {months} months",
     "basisOne": "Day {day} of {total} · based on the last month"
   },
@@ -506,10 +518,12 @@
     "exampleFilename": "pocketlog-example.csv",
     "exportFailed": "Export failed",
     "importing": "Importing",
+    "importedOne": "1 transaction imported",
     "imported": "{n} transactions imported",
-    "skipped": "{n} skipped",
+    "skippedOne": "1 row skipped",
+    "skipped": "{n} rows skipped",
+    "dedupedOne": "1 duplicate",
     "deduped": "{n} duplicates",
-    "errorRows": "{n} rows skipped",
     "importFailed": "Import failed – check your connection",
     "rowLabel": "Row {row}: {msg}",
     "moreErrors": "+{n} more",

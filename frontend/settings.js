@@ -48,6 +48,7 @@ function openTagModal(name) {
     title.textContent = tr('tags.newTitle');
     deleteBtn.style.display = 'none';
   }
+  clearFieldErrors('tagModalOverlay');
   document.getElementById('tagModalOverlay').classList.add('open');
   document.body.style.overflow = 'hidden';
   focusOnOpen(document.getElementById('tagModalOverlay'), 'tagEditName', 200);
@@ -67,8 +68,9 @@ async function closeTagModal({ force = false } = {}) {
 
 async function saveTagEdit() {
   const newName = document.getElementById('tagEditName').value.trim();
-  if (!newName) {
-    toast(tr('common.nameRequired'), 'error');
+  if (
+    showFieldErrors('tagModalOverlay', [!newName && ['tagEditName', tr('common.nameRequired')]])
+  ) {
     return;
   }
   if (appState.tagEdit.name && newName === appState.tagEdit.name) {

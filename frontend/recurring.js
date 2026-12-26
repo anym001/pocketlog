@@ -48,6 +48,10 @@ function _recurringSummary(rule) {
     params.weekday = tr(_RECURRING_WEEKDAY_KEYS[wd] || _RECURRING_WEEKDAY_KEYS[0]);
   } else if (rule.frequency !== 'daily') {
     params.day = rule.day_of_month || 1;
+    // The booking month follows from the start date, like the day does.
+    if (rule.frequency === 'yearly') {
+      params.month = appState.calendar.months[Number(rule.start_date.slice(5, 7)) - 1];
+    }
   }
   return tr(key, params);
 }
@@ -379,36 +383,19 @@ function _recurringPayloadFromForm() {
 
 async function saveRecurringEdit() {
   const f = _recurringPayloadFromForm();
-  if (!f.name) {
-    toast(tr('common.nameRequired'), 'error');
-    return;
-  }
-  if (Number.isNaN(f.amount) || f.amount <= 0) {
-    toast(tr('recurring.amountRequired'), 'error');
-    return;
-  }
-  if (!Number.isInteger(f.categoryId)) {
-    toast(tr('recurring.categoryRequired'), 'error');
-    return;
-  }
-  if (!f.startDate) {
-    toast(tr('tx.amountDateRequired'), 'error');
-    return;
-  }
-  if (f.validity === 'date') {
-    if (!f.endDate) {
-      toast(tr('recurring.endDateRequired'), 'error');
-      return;
-    }
-    if (f.endDate < f.startDate) {
-      toast(tr('recurring.endBeforeStart'), 'error');
-      return;
-    }
-  }
-  if (f.validity === 'count' && (!f.maxOccurrences || f.maxOccurrences < 1)) {
-    toast(tr('recurring.countRequired'), 'error');
-    return;
-  }
+  const invalid = showFieldErrors('recurringModalOverlay', [
+    !f.name && ['recEditName', tr('common.nameRequired')],
+    !(f.amount > 0) && ['recEditAmount', tr('recurring.amountRequired')],
+    !Number.isInteger(f.categoryId) && ['recCatSearch', tr('recurring.categoryRequired')],
+    !f.startDate && ['recEditStartDate', tr('tx.errDate')],
+    f.validity === 'date' &&
+      (!f.endDate
+        ? ['recEditEndDate', tr('recurring.endDateRequired')]
+        : f.endDate < f.startDate && ['recEditEndDate', tr('recurring.endBeforeStart')]),
+    f.validity === 'count' &&
+      !(f.maxOccurrences >= 1) && ['recEditMaxOccurrences', tr('recurring.countRequired')],
+  ]);
+  if (invalid) return;
   const payload = {
     name: f.name,
     type: f.type,
@@ -456,8 +443,11 @@ async function saveRecurringEdit() {
     _invalidateLocalTxCache();
     await loadAndRender();
   } catch (e) {
-    if (e.status === 409) toast(tr('recurring.duplicateName'), 'error');
-    else if (e.detail === 'backdate too far') toast(tr('recurring.backdateTooFar'), 'error');
+    const known =
+      e.status === 409
+        ? ['recEditName', tr('recurring.duplicateName')]
+        : e.detail === 'backdate too far' && ['recEditStartDate', tr('recurring.backdateTooFar')];
+    if (known) showFieldErrors('recurringModalOverlay', [known]);
     else toastWriteError(e, 'recurring.saveFailed');
   }
 }

@@ -24,7 +24,7 @@ function openModal(tx) {
   if (lblAmount)
     lblAmount.textContent = tr('tx.amount', { symbol: window.I18N ? I18N.currencySymbol() : '€' });
   document.getElementById('inputAmount').placeholder = _formatAmountInput(0);
-  clearBookingFieldErrors();
+  clearFieldErrors('modalOverlay');
   document.getElementById('deleteBtn').style.display = tx ? 'block' : 'none';
   document.getElementById('modalOverlay').classList.add('open');
   remeasureCatChooser('transaction');
@@ -54,30 +54,6 @@ async function closeModal({ force = false } = {}) {
   restoreModalFocus('booking');
 }
 
-// ---- Field-level validation (label -> input -> message under the field) ----
-const _BOOKING_ERROR_SLOTS = {
-  inputAmount: 'errAmount',
-  inputDate: 'errDate',
-  catSearch: 'errCat',
-};
-
-function _setBookingFieldError(fieldId, msg) {
-  const field = document.getElementById(fieldId);
-  const slot = document.getElementById(_BOOKING_ERROR_SLOTS[fieldId]);
-  if (!field || !slot) return;
-  field.classList.toggle('is-invalid', !!msg);
-  slot.textContent = msg || '';
-  slot.hidden = !msg;
-}
-
-function clearBookingFieldErrors() {
-  Object.keys(_BOOKING_ERROR_SLOTS).forEach((id) => _setBookingFieldError(id, ''));
-}
-
-// Bound on input/change so a correction clears its own message immediately.
-function clearBookingFieldError(fieldId) {
-  _setBookingFieldError(fieldId, '');
-}
 // Backdrop dismiss shared by every modal overlay. The delegation engine
 // (core.js) binds `this` to the overlay carrying the data-action attribute —
 // the click counts as "outside" exactly when it landed on the overlay itself
@@ -101,14 +77,31 @@ function closeModalOutside(e) {
   // Forward `this` (the overlay) — closeOnBackdrop's outside check needs it.
   closeOnBackdrop.call(this, e, closeModal);
 }
-function editTransaction(id) {
-  const num = Number(id);
+function _findTx(id) {
   const pools = [appState.ledger.all, appState.reports.txPool, appState.ledger.transactions];
   for (const p of pools) {
-    if (!p) continue;
-    const t = p.find((t) => t.id === num);
-    if (t) return openModal(t);
+    const t = p && p.find((x) => x.id === Number(id));
+    if (t) return t;
   }
+  return null;
+}
+
+// Names the booking about to go: after a swipe, or below an edited form, "this
+// one" is not always the one in view.
+function confirmDeleteTx(id) {
+  const t = _findTx(id);
+  return confirmAction({
+    title: tr('tx.deleteConfirm'),
+    message: t
+      ? [txTitle(t), fmtSignedCurrency(t.amount, t.type), fmtDate(t.date)].join(' · ')
+      : '',
+    confirmLabel: tr('common.delete'),
+  });
+}
+
+function editTransaction(id) {
+  const t = _findTx(id);
+  if (t) return openModal(t);
   // If the TX is in no pool (e.g. it was just removed by a sync): don't
   // silently open the create form — show a notice.
   toast(tr('tx.notFound'));
@@ -129,8 +122,7 @@ async function _enqueueOfflineDelete(id, err) {
 async function deleteCurrentTransaction() {
   const editId = document.getElementById('modalOverlay').dataset.editId;
   if (!editId) return;
-  if (!(await confirmAction({ title: tr('tx.deleteConfirm'), confirmLabel: tr('common.delete') })))
-    return;
+  if (!(await confirmDeleteTx(editId))) return;
   try {
     await api('DELETE', `/transactions/${editId}`);
     await closeModal({ force: true });
@@ -186,17 +178,12 @@ async function addTransaction() {
   // Errors go under their field, not into a toast that names neither.
   // category_id is required by the API, so it is checked here too — it used
   // to reach the server as null and come back as an unreadable 422.
-  clearBookingFieldErrors();
-  const invalid = [
+  const invalid = showFieldErrors('modalOverlay', [
     !amount && ['inputAmount', tr('tx.errAmount')],
     !date && ['inputDate', tr('tx.errDate')],
     !cat && ['catSearch', tr('tx.errCategory')],
-  ].filter(Boolean);
-  if (invalid.length) {
-    invalid.forEach(([field, msg]) => _setBookingFieldError(field, msg));
-    document.getElementById(invalid[0][0]).focus();
-    return;
-  }
+  ]);
+  if (invalid) return;
   const body = {
     amount,
     desc,

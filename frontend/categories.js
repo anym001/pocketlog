@@ -597,6 +597,7 @@ function selectCatChooser(ctx, id) {
   const view = appState.catChooser[ctx];
   view.selectedId = Number(id);
   view.auto = false; // a deliberate choice; the type no longer overrides it
+  setFieldError(CAT_CHOOSERS[ctx].input, '');
   const row = document.getElementById(CAT_CHOOSERS[ctx].row);
   if (!row) return;
   row.querySelectorAll('[data-cat-choice]').forEach((el) => {
@@ -1213,6 +1214,7 @@ function openCatModal(id, opts = {}) {
   }
   renderCatColorSwatches();
   renderCatIconPreview();
+  clearFieldErrors('catModalOverlay');
   document.getElementById('catModalOverlay').classList.add('open');
   document.body.style.overflow = 'hidden';
   focusOnOpen(document.getElementById('catModalOverlay'), 'catEditName', 200);
@@ -1337,8 +1339,7 @@ async function saveCategoryEdit() {
   const icon = CAT_ICON_VALID.has(appState.catEdit.icon)
     ? appState.catEdit.icon
     : CAT_ICON_FALLBACK;
-  if (!name) {
-    toast(tr('common.nameRequired'), 'error');
+  if (showFieldErrors('catModalOverlay', [!name && ['catEditName', tr('common.nameRequired')]])) {
     return;
   }
   if (!/^#[0-9a-fA-F]{6}$/.test(appState.catEdit.color)) {

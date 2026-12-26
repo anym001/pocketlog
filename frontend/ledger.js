@@ -87,14 +87,22 @@ async function loadAndRender({ prefetched, cached } = {}) {
     appState.ledger.transactions = fallback;
   }
   renderAll();
-  if (appState.nav.searchQuery) {
-    try {
-      const all = await api('GET', '/transactions');
-      appState.ledger.all = all.map(normalizeTx);
-    } catch (e) {
-      appState.ledger.all = [];
-    }
+  if (appState.nav.searchQuery || appState.nav.searchScope) {
+    await _loadSearchPool();
     applySearch();
+  }
+}
+
+// The bookings the search panel filters: the drill-down's own period
+// (appState.nav.searchScope, see openDrillDown), else everything.
+async function _loadSearchPool() {
+  const { from, to } = appState.nav.searchScope || {};
+  try {
+    appState.ledger.all = from
+      ? await loadRangeTxs(from, to)
+      : (await api('GET', '/transactions')).map(normalizeTx);
+  } catch (e) {
+    appState.ledger.all = [];
   }
 }
 
@@ -128,9 +136,8 @@ function applySearch() {
     return;
   }
   // The drill-down from the monthly view leaves `appState.ledger.all` unset,
-  // so we naturally fall back to the month-scoped `transactions` pool.
-  // When the drill-down comes from a report, `appState.ledger.all` holds the
-  // report range — same logic, just a wider pool.
+  // so we naturally fall back to the month-scoped `transactions` pool. One
+  // with a period of its own (searchScope) has loaded that into `all`.
   const pool = appState.ledger.all ?? appState.ledger.transactions;
   // Filter core lives in utils.js (_filterTransactions, unit-tested); the
   // category-name lookup is passed in so the helper stays app-state-free.
@@ -139,8 +146,55 @@ function applySearch() {
     { query: q, categoryFilterId: catFilter, tagFilterName: tagFilter },
     (id) => getCatById(id).name,
     getRuleName,
+    _amountMatcher(q, window.I18N ? I18N.decimalSeparator() : ','),
   );
   renderTransactions(filtered, document.getElementById('searchResultsList'));
+  _renderSearchHead(filtered);
+}
+
+// How many bookings the list below holds, what they add up to, and — after a
+// drill-down — which period it covers, with the way out of that limit.
+function _renderSearchHead(txs) {
+  const drill = !appState.nav.searchQuery;
+  const scope = appState.nav.searchScope;
+  const scopeEl = document.getElementById('searchScope');
+  scopeEl.hidden = !drill;
+  scopeEl.textContent = !drill
+    ? ''
+    : scope
+      ? scope.label
+      : `${appState.calendar.months[appState.view.month]} ${appState.view.year}`;
+  document.getElementById('searchAllBtn').hidden = !drill || (!!scope && !scope.from);
+  const totals = _sumByType(txs);
+  const parts = [`${txs.length} ${tr(txs.length === 1 ? 'tx.countOne' : 'tx.countOther')}`];
+  for (const type of ['out', 'in']) {
+    if (totals[type]) parts.push(fmtSignedCurrency(totals[type], type));
+  }
+  document.getElementById('searchCount').textContent = parts.join(' · ');
+}
+
+// The search panel filtered to one category or tag. `scope` is the period the
+// numbers on the origin view cover: { label, from, to }; without one it is the
+// month being viewed. `exitTo` names the panel the ✕ returns to where that
+// needs its chrome back.
+async function openDrillDown({ categoryId = null, tagName = null, scope = null, exitTo = null }) {
+  appState.nav.categoryFilterId = categoryId;
+  appState.nav.tagFilterName = tagName;
+  appState.nav.searchQuery = '';
+  appState.nav.searchScope = scope;
+  appState.reports.searchExitTarget = exitTo;
+  document.getElementById('searchInput').value =
+    categoryId != null ? getCatById(categoryId).name : tagName;
+  appState.ledger.all = null;
+  if (scope) await _loadSearchPool();
+  await _setSearchPanelActive(true);
+}
+
+// Lifts a drill-down's limit to one period: same category or tag, all months.
+async function searchAllMonths() {
+  appState.nav.searchScope = { label: tr('search.allMonths') };
+  await _loadSearchPool();
+  applySearch();
 }
 
 async function _setSearchPanelActive(active) {
@@ -159,14 +213,7 @@ async function _setSearchPanelActive(active) {
     syncFab();
     // Only load the global pool for text search — category drill-down
     // stays month-scoped via the already-loaded `transactions`.
-    if (appState.nav.searchQuery && !appState.ledger.all) {
-      try {
-        const raw = await api('GET', '/transactions');
-        appState.ledger.all = raw.map(normalizeTx);
-      } catch (e) {
-        appState.ledger.all = [];
-      }
-    }
+    if (appState.nav.searchQuery && !appState.ledger.all) await _loadSearchPool();
     applySearch();
   } else {
     appState.ledger.all = null;
@@ -179,9 +226,14 @@ async function _setSearchPanelActive(active) {
 
 async function onSearch(val) {
   // Typing in the search input cancels any active drill-down filter
-  // so the panel switches back to plain text-match behaviour.
-  if (appState.nav.categoryFilterId != null) appState.nav.categoryFilterId = null;
-  if (appState.nav.tagFilterName != null) appState.nav.tagFilterName = null;
+  // so the panel switches back to plain text-match behaviour — over all
+  // bookings, not just the drill-down's period.
+  if (appState.nav.categoryFilterId != null || appState.nav.tagFilterName != null) {
+    appState.nav.categoryFilterId = null;
+    appState.nav.tagFilterName = null;
+    appState.nav.searchScope = null;
+    appState.ledger.all = null;
+  }
   const wasEmpty = !appState.nav.searchQuery;
   appState.nav.searchQuery = val.trim().toLowerCase();
   if (appState.nav.searchQuery && wasEmpty) await _setSearchPanelActive(true);
@@ -228,6 +280,11 @@ function renderTransactions(txs, el = document.getElementById('transactionList')
   // search/filter change operate on the currently visible rows.
   appState.selection.visibleIds = txs.map((t) => t.id);
   el.classList.toggle('selecting', appState.selection.active);
+  if (el.id === 'searchResultsList') {
+    document.getElementById('searchSelectBtn').hidden = !txs.length;
+  } else {
+    syncSelectBtn();
+  }
   if (!txs.length) {
     el.innerHTML = appState.nav.searchQuery
       ? `<div class="empty-state"><svg class="icon" aria-hidden="true"><use href="#icon-search"/></svg><p>${tr('tx.emptySearch', { query: _escText(appState.nav.searchQuery) })}<br>${tr('tx.emptySearchHint')}</p></div>`
@@ -391,28 +448,15 @@ function openModalForCategory(catId) {
   guardBookingForm();
 }
 
-async function showTransactionsForCategory(catId) {
-  const cat = getCatById(catId);
-  // Reuses the search-results panel as the host UI, but the actual
-  // filter is exact-by-id (applySearch checks appState.nav.categoryFilterId
-  // before the substring search path).
-  appState.nav.categoryFilterId = catId;
-  appState.nav.searchQuery = '';
-  document.getElementById('searchInput').value = cat.name;
-  await _setSearchPanelActive(true);
+// Reuses the search-results panel as the host UI, but the actual filter is
+// exact-by-id / exact-by-name (see applySearch), so a tag named like a note
+// never pulls in substring matches.
+function showTransactionsForCategory(catId) {
+  return openDrillDown({ categoryId: catId });
 }
 
-// Tag twin of showTransactionsForCategory, reached by tapping a tag chip on a
-// booking row. Same exact-match path the tag analysis drills through
-// (appState.nav.tagFilterName), so a tag named like a note never pulls in
-// substring matches. Clears the category filter because applySearch checks
-// that one first — a stale id would silently mask this filter.
-async function showTransactionsForTag(name) {
-  appState.nav.categoryFilterId = null;
-  appState.nav.tagFilterName = name;
-  appState.nav.searchQuery = '';
-  document.getElementById('searchInput').value = name;
-  await _setSearchPanelActive(true);
+function showTransactionsForTag(name) {
+  return openDrillDown({ tagName: name });
 }
 
 // ── SWIPE-TO-DELETE ───────────────────────────────────────────────────────────
@@ -564,11 +608,7 @@ function attachSwipeHandlers(container) {
 
     const deleteRow = async () => {
       const id = Number(row.dataset.id);
-      const ok = await confirmAction({
-        title: tr('tx.deleteConfirm'),
-        confirmLabel: tr('common.delete'),
-      });
-      if (!ok) {
+      if (!(await confirmDeleteTx(id))) {
         row.classList.remove('swiped');
         return;
       }
@@ -607,9 +647,15 @@ document.addEventListener(
 );
 
 // ── MULTI-SELECT / BULK EDIT ──────────────────────────────────────────────────
-// Long-press a ledger row to enter select mode (attachSwipeHandlers), then tap
-// to mark more. The selection bar (index.html) drives the four bulk actions,
+// Long-press a ledger row (attachSwipeHandlers) or use the "Select" button above
+// the list to enter select mode, then tap to mark more. The selection bar (index.html) drives the four bulk actions,
 // each funnelling through bulkApply() → POST /api/transactions/bulk.
+
+// The "Select" button beside the view title belongs to the ledger alone.
+function syncSelectBtn() {
+  document.getElementById('selectBtn').hidden =
+    appState.nav.activePanel !== 'transactions' || !appState.ledger.transactions.length;
+}
 
 function enterSelectionMode() {
   if (appState.selection.active) return;
@@ -710,7 +756,7 @@ async function bulkApply(op) {
     const tasks = [loadAndRender()];
     if (op.action === 'add_tags' || op.action === 'remove_tags') tasks.push(loadTags());
     await Promise.all(tasks);
-    toast(tr(`selection.applied.${op.action}`, { n }));
+    toast(tr(`selection.applied.${op.action}${n === 1 ? 'One' : ''}`, { n }));
   } catch (e) {
     if (_isOfflineWriteError(e) && window.PocketLogOutbox) {
       await window.PocketLogOutbox.enqueue({
@@ -733,7 +779,7 @@ async function bulkDelete() {
   const n = appState.selection.ids.length;
   if (!n) return;
   const ok = await confirmAction({
-    title: tr('selection.deleteConfirm', { n }),
+    title: tr(n === 1 ? 'selection.deleteConfirmOne' : 'selection.deleteConfirm', { n }),
     confirmLabel: tr('common.delete'),
     destructive: true,
   });

@@ -904,6 +904,7 @@ function _resetSearch() {
   appState.nav.searchQuery = '';
   appState.nav.categoryFilterId = null;
   appState.nav.tagFilterName = null;
+  appState.nav.searchScope = null;
   appState.ledger.all = null;
   appState.reports.searchExitTarget = null;
   document.body.classList.remove('searching');
@@ -1016,6 +1017,7 @@ function showPanel(id, opts) {
   const cfg = PANELS[id];
   if (cfg && cfg.titleKey) _setI18nText(document.getElementById('viewTitle'), cfg.titleKey);
   syncFab();
+  syncSelectBtn();
   if (cfg && cfg.render) cfg.render();
   if (!opts || !opts.keepDrawer) closeDrawer();
 }
@@ -1468,6 +1470,65 @@ function confirmDiscard() {
   });
 }
 
+// ---- Field errors (label → input → message under the field) ----
+// Every editor reports invalid input this way: the message sits in the field's
+// .form-group, the field is marked, and correcting it clears both. For a
+// category chooser pass the id of its search input.
+function setFieldError(fieldId, msg) {
+  const field = document.getElementById(fieldId);
+  const group = field?.closest('.form-group');
+  if (!group) return;
+  let slot = group.querySelector('.field-error');
+  if (!slot) {
+    if (!msg) return;
+    slot = document.createElement('p');
+    slot.className = 'field-error';
+    slot.id = `${fieldId}Error`;
+    slot.setAttribute('role', 'alert');
+    group.appendChild(slot);
+  }
+  field.classList.toggle('is-invalid', !!msg);
+  if (msg) {
+    field.setAttribute('aria-invalid', 'true');
+    field.setAttribute('aria-describedby', slot.id);
+  } else {
+    field.removeAttribute('aria-invalid');
+    field.removeAttribute('aria-describedby');
+  }
+  slot.textContent = msg || '';
+  slot.hidden = !msg;
+}
+
+function clearFieldErrors(overlayId) {
+  document
+    .querySelectorAll(`#${overlayId} .is-invalid`)
+    .forEach((field) => setFieldError(field.id, ''));
+}
+
+// Show the errors of a refused save — [[fieldId, message], …], falsy entries
+// are skipped — and move to the first one. Returns whether there were any.
+function showFieldErrors(overlayId, errors) {
+  clearFieldErrors(overlayId);
+  const invalid = errors.filter(Boolean);
+  invalid.forEach(([fieldId, msg]) => setFieldError(fieldId, msg));
+  if (invalid.length) {
+    const first = document.getElementById(invalid[0][0]);
+    first.focus();
+    // Focus only reveals the field; the message below it has to show too.
+    first.closest('.form-group').scrollIntoView({ block: 'nearest' });
+  }
+  return invalid.length > 0;
+}
+
+for (const type of ['input', 'change']) {
+  document.addEventListener(type, (e) => {
+    // Typing in a chooser's search field doesn't choose anything yet.
+    if (e.target.classList?.contains('is-invalid') && e.target.type !== 'search') {
+      setFieldError(e.target.id, '');
+    }
+  });
+}
+
 // Shared open/close tail for the form modals (goals, budgets, recurring,
 // password, users, API keys).
 // openModalShell: call AFTER the modal's fields are populated — it records the
@@ -1480,6 +1541,7 @@ function confirmDiscard() {
 // share this global script scope.)
 function openModalShell(key, overlayId, focusId, extra) {
   rememberModalFocus(key);
+  clearFieldErrors(overlayId);
   document.getElementById(overlayId).classList.add('open');
   document.body.style.overflow = 'hidden';
   focusOnOpen(document.getElementById(overlayId), focusId, 200);
