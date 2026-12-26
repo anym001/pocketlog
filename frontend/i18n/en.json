@@ -21,7 +21,13 @@
     "usageNone": "Not used",
     "usageOne": "Used once",
     "usageMany": "Used {n} times",
-    "notConnectedYet": "Not connected to the server yet – please try again in a moment."
+    "notConnectedYet": "Not connected to the server yet – please try again in a moment.",
+    "discardTitle": "Discard your changes?",
+    "discardMessage": "What you entered will be lost.",
+    "discardConfirm": "Discard",
+    "keepEditing": "Keep editing",
+    "tryLater": "Try again later.",
+    "checkConnection": "Check your connection and try again."
   },
   "menu": {
     "title": "Menu",
@@ -161,7 +167,9 @@
     "emptyViewHint": "Create categories in Settings.",
     "editAria": "Edit category “{name}”",
     "addTxAria": "Add transaction in “{name}”",
-    "viewTxAria": "View transactions in “{name}”"
+    "viewTxAria": "View transactions in “{name}”",
+    "saveFailed": "Category could not be saved.",
+    "deleteFailed": "Category could not be deleted."
   },
   "goals": {
     "create": "Create goal",
@@ -194,7 +202,9 @@
     "saveTargetTooLow": "The target must be greater than the starting amount.",
     "debtTargetInvalid": "The initial debt must be greater than the remaining target.",
     "deleteConfirm": "Delete this goal?",
-    "editAria": "Edit goal {name}"
+    "editAria": "Edit goal {name}",
+    "saveFailed": "Goal could not be saved.",
+    "deleteFailed": "Goal could not be deleted."
   },
   "budget": {
     "create": "Create budget",
@@ -216,7 +226,9 @@
     "categoryTaken": "This category already has a budget.",
     "invalidAmount": "Please enter a valid limit greater than zero.",
     "deleteConfirm": "Delete this budget?",
-    "editAria": "Edit budget {name}"
+    "editAria": "Edit budget {name}",
+    "saveFailed": "Budget could not be saved.",
+    "deleteFailed": "Budget could not be deleted."
   },
   "recurring": {
     "create": "Create rule",
@@ -302,7 +314,11 @@
     "pausedToast": "Rule paused.",
     "resumedToast": "Rule resumed.",
     "toggleFailed": "Couldn’t change the status.",
-    "pausedHint": "This recurrence is paused."
+    "pausedHint": "This recurrence is paused.",
+    "deleteFailed": "Rule could not be deleted.",
+    "ended": "Ended",
+    "booksNowOne": "Saving adds one transaction.",
+    "booksNow": "Saving adds {count} transactions."
   },
   "tags": {
     "title": "Tags",
@@ -322,7 +338,9 @@
     "limitReached": "At most {max} tags per booking.",
     "moreResults": "… and {n} more",
     "addSuggestionAria": "Add tag “{name}”",
-    "removeAria": "Remove tag “{name}”"
+    "removeAria": "Remove tag “{name}”",
+    "saveFailed": "Tag could not be saved.",
+    "deleteFailed": "Tag could not be deleted."
   },
   "selection": {
     "toolbar": "Multiple selection",
@@ -343,7 +361,7 @@
     "deleteConfirm": "Delete {n} transactions?",
     "noTagsToRemove": "The selected transactions have no tags.",
     "queuedOffline": "Change will sync once you’re back online.",
-    "failed": "Bulk action failed. ",
+    "failed": "Bulk action failed.",
     "applied": {
       "set_category": "{n} transactions updated",
       "add_tags": "{n} transactions updated",
@@ -376,15 +394,9 @@
     "errCategory": "Pick a category.",
     "saved": "Booking saved.",
     "updated": "Booking updated.",
-    "discardTitle": "Discard your changes?",
-    "discardMessage": "What you entered for this booking will be lost.",
-    "discardConfirm": "Discard",
-    "keepEditing": "Keep editing",
     "saveFailed": "Booking could not be saved.",
     "saveInvalid": "Check the amount, date and category.",
-    "saveServerError": "Server unreachable. Try again later.",
     "deleteFailed": "Booking could not be deleted.",
-    "deleteServerError": "Server unreachable. Try again later.",
     "queuedOffline": "Saved offline. Will sync once you’re back online.",
     "emptyMonth": "No transactions this month.",
     "emptyMonthHint": "Tap <strong>+</strong> to add one.",
@@ -569,7 +581,7 @@
     "dataHint": "Deletes either just the transactions or all data of this account. This can’t be undone.",
     "cacheConfirmTitle": "Really clear the cache?",
     "cacheCleared": "Cache cleared.",
-    "cacheFailed": "Couldn’t clear the cache: ",
+    "cacheFailed": "Couldn’t clear the cache.",
     "cacheUnsynced": "Any unsynced changes may be lost.",
     "cacheUnsyncedN": "{n} unsynced changes will be lost.",
     "cacheRefetch": "App data will be re-fetched on next load.",
@@ -578,7 +590,7 @@
     "resetAllIncludes": "“Delete all data” removes transactions, categories, tags, goals, budgets and recurring rules.",
     "deleteAll": "Delete all data",
     "deleteTxOnly": "Delete transactions only",
-    "deleteFailed": "Deletion failed: ",
+    "deleteFailed": "Deletion failed.",
     "allDeleted": "All data deleted.",
     "txDeleted": "All transactions deleted."
   },
@@ -637,7 +649,6 @@
   "sync": {
     "synced": "Saved",
     "syncing": "Syncing",
-    "saving": "Saving changes",
     "label": "Sync – {status}",
     "offlineSaving": "Offline – changes are being saved",
     "failed": "Sync failed – check your connection",

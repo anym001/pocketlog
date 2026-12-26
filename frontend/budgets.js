@@ -151,10 +151,13 @@ function openBudgetModal(id) {
     title.textContent = tr('budget.newTitle');
     deleteBtn.style.display = 'none';
   }
-  openModalShell('budget', 'budgetModalOverlay', 'budgetEditAmount');
+  openModalShell('budget', 'budgetModalOverlay', 'budgetEditAmount', () =>
+    catChooserValue('budget'),
+  );
 }
 
-function closeBudgetModal() {
+async function closeBudgetModal({ force = false } = {}) {
+  if (!force && formIsDirty('budget') && !(await confirmDiscard())) return;
   appState.budgets.editingId = null;
   closeModalShell('budget', 'budgetModalOverlay');
 }
@@ -185,7 +188,7 @@ async function saveBudgetEdit() {
     const result = editId
       ? await api('PUT', `/budgets/${editId}`, payload)
       : await api('POST', '/budgets', payload);
-    closeBudgetModal();
+    await closeBudgetModal({ force: true });
     if (
       _handleQueuedWrite(result, () =>
         _applyBudgetLocally(editId ? 'PUT' : 'POST', editId, payload),
@@ -200,7 +203,7 @@ async function saveBudgetEdit() {
     } else if (e.message && e.message.includes('422')) {
       toast(tr('budget.invalidAmount'), 'error');
     } else {
-      toast(tr('tx.saveFailed') + e.message, 'error');
+      toastWriteError(e, 'budget.saveFailed');
     }
   }
 }
@@ -233,11 +236,11 @@ async function deleteBudgetEdit() {
   const editId = appState.budgets.editingId;
   try {
     const result = await api('DELETE', `/budgets/${editId}`);
-    closeBudgetModal();
+    await closeBudgetModal({ force: true });
     if (_handleQueuedWrite(result, () => _applyBudgetLocally('DELETE', editId))) return;
     await loadBudgets();
     if (appState.nav.activePanel === 'budgets') await renderBudgetsView();
   } catch (e) {
-    toast(tr('tx.deleteFailed') + e.message, 'error');
+    toastWriteError(e, 'budget.deleteFailed');
   }
 }

@@ -46,17 +46,27 @@ function _escText(s) {
 // thousands separators and the comma is the decimal point; with a dot
 // separator it's the reverse. Currency symbols/spaces are stripped so a
 // pasted "1.234,56 €" still parses.
+//
+// The other mark also counts as the decimal point where it cannot be a
+// thousands separator: alone with one or two digits behind it ("12.50"), or
+// last behind the regular one ("1,234.56"). Reading those as grouping turned
+// 12.50 into 1250 on a keyboard whose decimal key is a dot.
 function _parseAmountWith(raw, sep) {
   if (raw == null) return NaN;
   let s = String(raw)
     .trim()
     .replace(/[^\d.,-]/g, '');
-  if (sep === ',') {
-    s = s.replace(/\./g, '').replace(',', '.');
-  } else {
-    s = s.replace(/,/g, '');
+  let decimal = sep === ',' ? ',' : '.';
+  const other = decimal === ',' ? '.' : ',';
+  const parts = s.split(other);
+  if (parts.length === 2) {
+    const [head, tail] = parts;
+    const soleMark = !head.includes(decimal) && /^\d{1,2}$/.test(tail);
+    const lastMark = head.includes(decimal) && !tail.includes(decimal);
+    if (soleMark || lastMark) decimal = other;
   }
-  return parseFloat(s);
+  s = s.split(decimal === ',' ? '.' : ',').join('');
+  return parseFloat(s.replace(',', '.'));
 }
 
 // Format a number for the amount input with the given decimal separator.
@@ -69,9 +79,8 @@ function _formatAmountWith(n, sep) {
 
 // --- Recurring schedule math (mirrors backend recurring.py) ----------------
 // Pure calendar arithmetic for the live "next booking" preview. Dates are
-// plain { y, m, d } objects with a 1-based month. The impure preview walker
-// (_recurringComputeNextPreview, reads the form + today's date) stays in
-// app.js and calls these as globals.
+// plain { y, m, d } objects with a 1-based month; the preview walker below
+// takes and returns ISO strings.
 
 function _recurringDaysInMonth(y, m) {
   return new Date(y, m, 0).getDate(); // m is 1-based → day 0 of next month
@@ -131,6 +140,58 @@ function _recurringNextOccurrence(frequency, interval, after, weekday, dom) {
   const [ny, nm] = _recurringAddMonths(after.y, after.m, _recurringMonthStep(frequency) * iv);
   const day = dom || after.d;
   return { y: ny, m: nm, d: _recurringClampDay(ny, nm, day) };
+}
+
+function _recurringFromIso(iso) {
+  const [y, m, d] = iso.split('-').map(Number);
+  return { y, m, d };
+}
+function _recurringToIso(o) {
+  return `${o.y}-${String(o.m).padStart(2, '0')}-${String(o.d).padStart(2, '0')}`;
+}
+
+// What saving a rule with this schedule leads to:
+//   dueNow — bookings PocketLog creates right away. A new rule books every
+//            occurrence up to and including today; an edited one books past
+//            dates never again, only one that falls on today and is not
+//            already `todayHandled` (booked or skipped).
+//   next   — ISO date of the first booking after that, null when none is left.
+// `booked` is the rule's occurrences_count so far, `skips` its skipped dates.
+function _recurringPreview(
+  f,
+  todayIso,
+  { editing = false, todayHandled = false, booked = 0, skips = [] } = {},
+) {
+  if (!f.startDate) return { dueNow: 0, next: null };
+  let left = f.maxOccurrences ? f.maxOccurrences - booked : Infinity;
+  let dueNow = 0;
+  let cur = _recurringFirstOnOrAfter(
+    f.frequency,
+    _recurringFromIso(f.startDate),
+    f.weekday,
+    f.dayOfMonth,
+  );
+  // The bound only stops a runaway walk: 20,000 daily steps are 54 years.
+  for (let i = 0; i < 20000 && left > 0; i++) {
+    const iso = _recurringToIso(cur);
+    if (f.endDate && iso > f.endDate) break;
+    if (!skips.includes(iso)) {
+      if (iso > todayIso) return { dueNow, next: iso };
+      if (!editing || (iso === todayIso && !todayHandled)) {
+        dueNow++;
+        left--;
+      }
+    }
+    cur = _recurringNextOccurrence(f.frequency, f.interval, cur, f.weekday, f.dayOfMonth);
+  }
+  return { dueNow, next: null };
+}
+
+// 'active' | 'paused' | 'ended'. The server clears the cursor once a rule has
+// used up its end date or count; pausing keeps it.
+function _recurringState(rule) {
+  if (!rule.next_occurrence_date) return 'ended';
+  return rule.active === false ? 'paused' : 'active';
 }
 
 // --- Booking defaults -------------------------------------------------------
@@ -459,5 +520,7 @@ if (typeof module !== 'undefined' && module.exports) {
     _recurringMonthStep,
     _recurringFirstOnOrAfter,
     _recurringNextOccurrence,
+    _recurringPreview,
+    _recurringState,
   };
 }

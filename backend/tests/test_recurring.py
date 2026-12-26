@@ -601,6 +601,52 @@ def test_update_rule_with_past_start_anchors_on_today_without_rematerialization(
     assert date.fromisoformat(rule["next_occurrence_date"]) >= date.today()
 
 
+def test_update_rule_keeps_yearly_rhythm(client):
+    """Renaming a yearly rule must not pull its next booking forward: the
+    cursor stays a year after the start, not in the current month."""
+    cat = _new_category(client)
+    start = date.today() - timedelta(days=100)
+    payload = _rule_payload(
+        cat,
+        frequency="yearly",
+        day_of_month=start.day,
+        start_date=start.isoformat(),
+    )
+    rule = client.post("/api/recurring", json=payload).json()["rule"]
+    before = rule["next_occurrence_date"]
+    assert date.fromisoformat(before) > date.today() + timedelta(days=200)
+
+    upd = client.put(f"/api/recurring/{rule['id']}", json={**payload, "name": "New"})
+    assert upd.status_code == 200, upd.text
+    assert upd.json()["next_occurrence_date"] == before
+
+
+def test_update_rule_booked_today_moves_past_today(client):
+    """Editing a rule on the day it booked keeps the next date in the
+    future — not today, which is already booked."""
+    cat = _new_category(client)
+    today = date.today()
+    payload = _rule_payload(cat, day_of_month=today.day, start_date=today.isoformat())
+    created = client.post("/api/recurring", json=payload).json()
+    assert created["materialized_count"] == 1
+    rule = created["rule"]
+
+    upd = client.put(f"/api/recurring/{rule['id']}", json={**payload, "amount": "20"})
+    assert upd.json()["next_occurrence_date"] == rule["next_occurrence_date"]
+    assert date.fromisoformat(rule["next_occurrence_date"]) > today
+
+
+def test_update_rule_steps_over_skipped_dates(client):
+    cat = _new_category(client)
+    start = date.today() + timedelta(days=10)
+    payload = _rule_payload(cat, day_of_month=start.day, start_date=start.isoformat())
+    rid = client.post("/api/recurring", json=payload).json()["rule"]["id"]
+    skipped = client.post(f"/api/recurring/{rid}/skip-next").json()
+
+    upd = client.put(f"/api/recurring/{rid}", json={**payload, "amount": "20"})
+    assert upd.json()["next_occurrence_date"] == skipped["next_occurrence_date"]
+
+
 def test_skip_next_twice_skips_two_distinct_occurrences(client):
     """Calling /skip-next twice in a row skips TWO distinct dates
     (the current cursor first, then the advanced one). Mirrors the

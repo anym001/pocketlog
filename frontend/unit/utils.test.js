@@ -30,6 +30,8 @@ const {
   _recurringMonthStep,
   _recurringFirstOnOrAfter,
   _recurringNextOccurrence,
+  _recurringPreview,
+  _recurringState,
 } = utils;
 
 describe('_iso', () => {
@@ -96,6 +98,24 @@ describe('_parseAmountWith', () => {
     expect(_parseAmountWith('-12,50', ',')).toBe(-12.5);
   });
 
+  it('reads the other mark as the decimal point where it cannot be grouping', () => {
+    // Was 1250 — a hundredfold booking from a dot on the keyboard.
+    expect(_parseAmountWith('12.50', ',')).toBe(12.5);
+    expect(_parseAmountWith('12.5', ',')).toBe(12.5);
+    expect(_parseAmountWith('.5', ',')).toBe(0.5);
+    expect(_parseAmountWith('-12.50 €', ',')).toBe(-12.5);
+    expect(_parseAmountWith('12,50', '.')).toBe(12.5);
+    expect(_parseAmountWith('1,234.56', ',')).toBe(1234.56);
+    expect(_parseAmountWith('1.234,56', '.')).toBe(1234.56);
+  });
+
+  it('still reads three digits behind the other mark as thousands', () => {
+    expect(_parseAmountWith('1.234', ',')).toBe(1234);
+    expect(_parseAmountWith('1.234.567', ',')).toBe(1234567);
+    expect(_parseAmountWith('1,234', '.')).toBe(1234);
+    expect(_parseAmountWith('1.234.567,89', ',')).toBe(1234567.89);
+  });
+
   it('returns NaN for null/undefined and non-numeric input', () => {
     expect(_parseAmountWith(null, ',')).toBeNaN();
     expect(_parseAmountWith(undefined, ',')).toBeNaN();
@@ -119,6 +139,87 @@ describe('_formatAmountWith', () => {
         expect(_parseAmountWith(_formatAmountWith(n, sep), sep)).toBe(n);
       }
     }
+  });
+});
+
+describe('_recurringPreview', () => {
+  const monthly = (over) => ({
+    frequency: 'monthly',
+    interval: 1,
+    weekday: null,
+    dayOfMonth: 25,
+    startDate: '2026-12-25',
+    endDate: null,
+    maxOccurrences: null,
+    ...over,
+  });
+  const today = '2026-12-25';
+
+  it('new rule starting today: books one now, next month after', () => {
+    expect(_recurringPreview(monthly(), today)).toEqual({ dueNow: 1, next: '2027-01-25' });
+  });
+
+  it('new rule in the future books nothing on save', () => {
+    const f = monthly({ startDate: '2027-01-10', dayOfMonth: 10 });
+    expect(_recurringPreview(f, today)).toEqual({ dueNow: 0, next: '2027-01-10' });
+  });
+
+  it('backdated rule counts every past occurrence', () => {
+    const f = monthly({ startDate: '2026-10-25' });
+    expect(_recurringPreview(f, today)).toEqual({ dueNow: 3, next: '2027-01-25' });
+  });
+
+  it('honours the count and the end date', () => {
+    const back = { startDate: '2026-10-25' };
+    expect(_recurringPreview(monthly({ ...back, maxOccurrences: 3 }), today)).toEqual({
+      dueNow: 3,
+      next: null,
+    });
+    expect(_recurringPreview(monthly({ ...back, maxOccurrences: 4 }), today).next).toBe(
+      '2027-01-25',
+    );
+    expect(_recurringPreview(monthly({ ...back, endDate: '2026-11-30' }), today)).toEqual({
+      dueNow: 2,
+      next: null,
+    });
+  });
+
+  it('editing never books the past again and keeps the rhythm', () => {
+    const f = monthly({ frequency: 'yearly', startDate: '2025-03-28', dayOfMonth: 28 });
+    expect(_recurringPreview(f, today, { editing: true, booked: 2 })).toEqual({
+      dueNow: 0,
+      next: '2027-03-28',
+    });
+  });
+
+  it('editing on a due day: due unless today is already handled', () => {
+    const f = monthly({ startDate: '2026-10-25' });
+    expect(_recurringPreview(f, today, { editing: true }).dueNow).toBe(1);
+    expect(_recurringPreview(f, today, { editing: true, todayHandled: true })).toEqual({
+      dueNow: 0,
+      next: '2027-01-25',
+    });
+  });
+
+  it('counts what the rule has booked and steps over skips', () => {
+    const f = monthly({ startDate: '2026-10-25', maxOccurrences: 3 });
+    expect(_recurringPreview(f, today, { editing: true, booked: 3 }).next).toBeNull();
+    const opts = { editing: true, todayHandled: true, booked: 2, skips: ['2027-01-25'] };
+    expect(_recurringPreview(f, today, opts).next).toBe('2027-02-25');
+  });
+
+  it('has nothing to say without a start date', () => {
+    expect(_recurringPreview(monthly({ startDate: '' }), today)).toEqual({ dueNow: 0, next: null });
+  });
+});
+
+describe('_recurringState', () => {
+  it('tells ended from paused by the cursor', () => {
+    const next_occurrence_date = '2027-01-25';
+    expect(_recurringState({ active: true, next_occurrence_date })).toBe('active');
+    expect(_recurringState({ active: false, next_occurrence_date })).toBe('paused');
+    expect(_recurringState({ active: false, next_occurrence_date: null })).toBe('ended');
+    expect(_recurringState({ active: true, next_occurrence_date: null })).toBe('ended');
   });
 });
 

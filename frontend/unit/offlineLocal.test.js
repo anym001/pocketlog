@@ -13,6 +13,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import vm from 'node:vm';
+import utils from '../utils.js';
 
 const DIR = dirname(fileURLToPath(import.meta.url));
 
@@ -271,5 +272,82 @@ describe('ledger.js offline month fallback', () => {
     mod._warmFullHistoryCache();
     expect(calls).toBe(1);
     expect(appState.ledger.fullHistoryWarmedAt).toBeGreaterThan(0);
+  });
+});
+
+describe('_applyRecurringLocally (recurring.js)', () => {
+  let appState, apply;
+  const pad = (n) => String(n).padStart(2, '0');
+  const isoOf = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const inDays = (n) => {
+    const d = new Date();
+    d.setDate(d.getDate() + n);
+    return isoOf(d);
+  };
+  const daily = (over) => ({
+    name: 'Coffee',
+    frequency: 'daily',
+    interval: 1,
+    weekday: null,
+    day_of_month: null,
+    start_date: inDays(1),
+    end_date: null,
+    max_occurrences: null,
+    active: true,
+    ...over,
+  });
+  beforeEach(() => {
+    appState = {
+      nav: { activePanel: 'transactions' },
+      recurring: {
+        rules: [
+          {
+            id: 1,
+            ...daily(),
+            next_occurrence_date: inDays(1),
+            occurrences_count: 0,
+            skips: [],
+          },
+        ],
+      },
+    };
+    ({ _applyRecurringLocally: apply } = load('recurring.js', ['_applyRecurringLocally'], {
+      appState,
+      globals: utils,
+    }));
+  });
+
+  it('POST appends a provisional rule with a next date, so it reads as active', () => {
+    apply('POST', null, daily({ name: 'Rent', start_date: inDays(5) }));
+    const added = appState.recurring.rules[1];
+    expect(added.id).toBeLessThan(0);
+    expect(added).toMatchObject({ name: 'Rent', next_occurrence_date: inDays(5), skips: [] });
+  });
+
+  it('POST of a rule due today keeps today as the next date until it syncs', () => {
+    apply('POST', null, daily({ start_date: inDays(0) }));
+    expect(appState.recurring.rules[1].next_occurrence_date).toBe(inDays(0));
+  });
+
+  it('PUT updates the rule and moves its next date', () => {
+    apply('PUT', 1, daily({ name: 'Tea', start_date: inDays(3) }));
+    expect(appState.recurring.rules).toHaveLength(1);
+    expect(appState.recurring.rules[0]).toMatchObject({
+      name: 'Tea',
+      next_occurrence_date: inDays(3),
+    });
+  });
+
+  it('SKIP records the skipped date and moves on, UNSKIP forgets it', () => {
+    apply('SKIP', 1);
+    expect(appState.recurring.rules[0].skips).toEqual([inDays(1)]);
+    expect(appState.recurring.rules[0].next_occurrence_date).toBe(inDays(2));
+    apply('UNSKIP', 1, inDays(1));
+    expect(appState.recurring.rules[0].skips).toEqual([]);
+  });
+
+  it('DELETE removes the rule', () => {
+    apply('DELETE', 1);
+    expect(appState.recurring.rules).toEqual([]);
   });
 });

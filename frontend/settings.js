@@ -52,9 +52,12 @@ function openTagModal(name) {
   document.body.style.overflow = 'hidden';
   focusOnOpen(document.getElementById('tagModalOverlay'), 'tagEditName', 200);
   trapFocusIn(document.querySelector('#tagModalOverlay .modal'), 'tag');
+  guardForm('tag', 'tagModalOverlay');
 }
 
-function closeTagModal() {
+async function closeTagModal({ force = false } = {}) {
+  if (!force && formIsDirty('tag') && !(await confirmDiscard())) return;
+  releaseFormGuard('tag');
   document.getElementById('tagModalOverlay').classList.remove('open');
   document.body.style.overflow = '';
   appState.tagEdit.name = null;
@@ -69,7 +72,7 @@ async function saveTagEdit() {
     return;
   }
   if (appState.tagEdit.name && newName === appState.tagEdit.name) {
-    closeTagModal();
+    await closeTagModal({ force: true });
     return;
   }
   const oldName = appState.tagEdit.name;
@@ -77,7 +80,7 @@ async function saveTagEdit() {
     const result = oldName
       ? await api('PUT', `/tags/${encodeURIComponent(oldName)}`, { new_name: newName })
       : await api('POST', '/tags', { name: newName });
-    closeTagModal();
+    await closeTagModal({ force: true });
     if (
       _handleQueuedWrite(result, () => _applyTagLocally(oldName ? 'PUT' : 'POST', oldName, newName))
     )
@@ -89,7 +92,7 @@ async function saveTagEdit() {
     if (e.message && e.message.includes('409')) {
       toast(tr('tags.exists'), 'error');
     } else {
-      toast(tr('tx.saveFailed') + e.message, 'error');
+      toastWriteError(e, 'tags.saveFailed');
     }
   }
 }
@@ -105,13 +108,13 @@ async function deleteTagEdit() {
   const oldName = appState.tagEdit.name;
   try {
     const result = await api('DELETE', `/tags/${encodeURIComponent(oldName)}`);
-    closeTagModal();
+    await closeTagModal({ force: true });
     if (_handleQueuedWrite(result, () => _applyTagLocally('DELETE', oldName))) return;
     await loadTags();
     renderTagList();
     await loadAndRender();
   } catch (e) {
-    toast(tr('tx.deleteFailed') + e.message, 'error');
+    toastWriteError(e, 'tags.deleteFailed');
   }
 }
 
@@ -605,36 +608,27 @@ async function reconcileSettingsFromServer() {
 async function updateSyncBadge() {
   const btn = document.getElementById('syncBtn');
   const dot = document.getElementById('syncDot');
-  if (appState.boot.authPending) {
-    // Instant start without a confirmed session: the screen shows the last
-    // synced state and writes are blocked — the offline look says so.
-    const pending = window.PocketLogOutbox ? await window.PocketLogOutbox.count() : 0;
+  const pending = window.PocketLogOutbox ? await window.PocketLogOutbox.count() : 0;
+  // Waiting writes mean "not on the server" whatever navigator.onLine claims
+  // (iOS reports online in airplane mode), so they alone rule out the ✓.
+  const waiting = pending > 0 || navigator.onLine === false;
+  if (appState.boot.authPending || waiting) {
     btn.classList.add('error');
     dot.classList.remove('error');
     dot.classList.add('offline');
     setSyncBadge(pending);
-    setSyncAria(tr('sync.unconfirmed'));
+    // Instant start without a confirmed session: the screen shows the last
+    // synced state and writes are blocked — say that instead.
+    setSyncAria(tr(appState.boot.authPending ? 'sync.unconfirmed' : 'sync.offlineSaving'));
     return;
   }
-  if (!window.PocketLogOutbox) {
-    btn.classList.remove('error');
-    dot.classList.remove('error', 'offline');
-    setSyncBadge(0);
-    setSyncAria(tr('sync.synced'));
-    return;
-  }
-  const pending = await window.PocketLogOutbox.count();
-  if (pending > 0) {
-    setSyncBadge(pending);
-    setSyncAria(tr('sync.saving'));
-  } else {
-    btn.classList.remove('error');
-    dot.classList.remove('error', 'offline');
-    setSyncBadge(0);
-    setSyncAria(tr('sync.synced'));
-  }
+  btn.classList.remove('error');
+  dot.classList.remove('error', 'offline');
+  setSyncBadge(0);
+  setSyncAria(tr('sync.synced'));
 }
 
+window.addEventListener('offline', () => updateSyncBadge());
 window.addEventListener('online', () => syncNow());
 
 // Desktop / Magic-Keyboard shortcuts. Cmd (macOS / iPad) and Ctrl
@@ -705,11 +699,16 @@ document.addEventListener('keydown', (e) => {
     return;
   }
   // The three editors the FAB opens on their views (goals / budgets /
-  // recurring). The category modal above can stack on top of them.
+  // recurring) and the account dialogs. The category modal above can stack on
+  // top of the editors.
   for (const [id, close] of [
     ['goalModalOverlay', closeGoalModal],
     ['budgetModalOverlay', closeBudgetModal],
     ['recurringModalOverlay', closeRecurringModal],
+    ['pwModalOverlay', closePwModal],
+    ['adminCreateUserOverlay', closeAdminCreateUserModal],
+    ['adminResetPwOverlay', closeAdminResetPwModal],
+    ['apiKeyFormOverlay', closeApiKeyModal],
   ]) {
     if (document.getElementById(id).classList.contains('open')) {
       close();
@@ -720,13 +719,15 @@ document.addEventListener('keydown', (e) => {
     closeModal();
     return;
   }
+  // Never act from under an open modal the branches above don't own (the new
+  // API key is shown only once, so Esc must not take it away).
+  if (document.querySelector('.modal-overlay.open')) return;
   if (document.getElementById('drawer').classList.contains('open')) {
     closeDrawer();
     return;
   }
-  // Split view (≥768 px): Esc closes the settings detail in the content
-  // pane — never from under an open modal the branches above don't own.
-  if (!document.querySelector('.modal-overlay.open')) _closeSettingsDetail({ focusItem: true });
+  // Split view (≥768 px): Esc closes the settings detail in the content pane.
+  _closeSettingsDetail({ focusItem: true });
 });
 
 if ('serviceWorker' in navigator) {
@@ -738,6 +739,7 @@ if ('serviceWorker' in navigator) {
         toast(msg, 'error');
       }
       refreshDomainAfterSync();
+      updateSyncBadge();
       updateFailedNotice();
     }
   });
@@ -1138,16 +1140,12 @@ function openApiKeyModal() {
   document.getElementById('apiKeyName').value = '';
   document.getElementById('apiKeyScope').value = 'import';
   document.getElementById('apiKeyFormError').hidden = true;
-  document.getElementById('apiKeyFormOverlay').classList.add('open');
-  document.body.style.overflow = 'hidden';
-  document.getElementById('apiKeyName').focus();
+  openModalShell('apiKey', 'apiKeyFormOverlay', 'apiKeyName');
 }
 
-function closeApiKeyModal() {
-  document.getElementById('apiKeyFormOverlay').classList.remove('open');
-  if (!document.getElementById('drawer').classList.contains('open')) {
-    document.body.style.overflow = '';
-  }
+async function closeApiKeyModal({ force = false } = {}) {
+  if (!force && formIsDirty('apiKey') && !(await confirmDiscard())) return;
+  closeModalShell('apiKey', 'apiKeyFormOverlay');
 }
 
 async function submitApiKey() {
@@ -1169,10 +1167,9 @@ async function submitApiKey() {
 
   try {
     const result = await api('POST', '/api-keys', { name, scopes });
-    closeApiKeyModal();
+    await closeApiKeyModal({ force: true });
     document.getElementById('apiKeyCreatedValue').textContent = result.key;
-    document.getElementById('apiKeyCreatedOverlay').classList.add('open');
-    document.body.style.overflow = 'hidden';
+    openModalShell('apiKeyCreated', 'apiKeyCreatedOverlay', 'apiKeyCopyBtn');
     await loadApiKeys();
   } catch (e) {
     errEl.textContent = tr('common.actionFailed');
@@ -1181,10 +1178,7 @@ async function submitApiKey() {
 }
 
 function closeApiKeyCreatedModal() {
-  document.getElementById('apiKeyCreatedOverlay').classList.remove('open');
-  if (!document.getElementById('drawer').classList.contains('open')) {
-    document.body.style.overflow = '';
-  }
+  closeModalShell('apiKeyCreated', 'apiKeyCreatedOverlay');
 }
 
 async function copyApiKey() {
@@ -1241,7 +1235,7 @@ async function _runReset(path, successMsg) {
     await loadAndRender();
     toast(successMsg, 'ok');
   } catch (e) {
-    toast(tr('admin.deleteFailed') + e.message, 'error');
+    toastWriteError(e, 'admin.deleteFailed');
   }
 }
 
@@ -1301,7 +1295,8 @@ async function confirmClearAppCache() {
     await loadAndRender();
     toast(tr('admin.cacheCleared'), 'ok');
   } catch (e) {
-    toast(tr('admin.cacheFailed') + e.message, 'error');
+    console.warn('cache clear failed', e);
+    toast(tr('admin.cacheFailed'), 'error');
   }
 }
 
@@ -1547,15 +1542,11 @@ function openChangePasswordModal() {
   document.getElementById('pwModalNew').value = '';
   document.getElementById('pwModalConfirm').value = '';
   _setAuthError('pwModalError', '');
-  document.getElementById('pwModalOverlay').classList.add('open');
-  document.body.style.overflow = 'hidden';
-  focusOnOpen(document.getElementById('pwModalOverlay'), 'pwModalCurrent', 50);
+  openModalShell('pw', 'pwModalOverlay', 'pwModalCurrent');
 }
-function closePwModal() {
-  document.getElementById('pwModalOverlay').classList.remove('open');
-  if (!document.getElementById('drawer').classList.contains('open')) {
-    document.body.style.overflow = '';
-  }
+async function closePwModal({ force = false } = {}) {
+  if (!force && formIsDirty('pw') && !(await confirmDiscard())) return;
+  closeModalShell('pw', 'pwModalOverlay');
 }
 async function submitChangePassword() {
   _setAuthError('pwModalError', '');
@@ -1596,7 +1587,7 @@ async function submitChangePassword() {
       _setAuthError('pwModalError', pe || tr('pwd.changeFailed'));
       return;
     }
-    closePwModal();
+    await closePwModal({ force: true });
     // Other sessions are killed server-side — this one stays active.
     // Toast is confirmation only.
     toast(tr('pwd.changed'), 'ok');
@@ -1683,15 +1674,11 @@ function openAdminCreateUserModal() {
   document.getElementById('adminCreateUsername').value = '';
   document.getElementById('adminCreatePassword').value = '';
   _setAuthError('adminCreateError', '');
-  document.getElementById('adminCreateUserOverlay').classList.add('open');
-  document.body.style.overflow = 'hidden';
-  focusOnOpen(document.getElementById('adminCreateUserOverlay'), 'adminCreateUsername', 50);
+  openModalShell('createUser', 'adminCreateUserOverlay', 'adminCreateUsername');
 }
-function closeAdminCreateUserModal() {
-  document.getElementById('adminCreateUserOverlay').classList.remove('open');
-  if (!document.getElementById('drawer').classList.contains('open')) {
-    document.body.style.overflow = '';
-  }
+async function closeAdminCreateUserModal({ force = false } = {}) {
+  if (!force && formIsDirty('createUser') && !(await confirmDiscard())) return;
+  closeModalShell('createUser', 'adminCreateUserOverlay');
 }
 async function submitAdminCreateUser() {
   _setAuthError('adminCreateError', '');
@@ -1713,7 +1700,7 @@ async function submitAdminCreateUser() {
       _setAuthError('adminCreateError', pe || tr('users.createFailed'));
       return;
     }
-    closeAdminCreateUserModal();
+    await closeAdminCreateUserModal({ force: true });
     await loadAdminUsers();
     toast(tr('users.created'), 'ok');
   } catch (e) {
@@ -1729,15 +1716,11 @@ function openAdminResetPwModal(userId) {
     : '';
   document.getElementById('adminResetPwInput').value = '';
   _setAuthError('adminResetPwError', '');
-  document.getElementById('adminResetPwOverlay').classList.add('open');
-  document.body.style.overflow = 'hidden';
-  focusOnOpen(document.getElementById('adminResetPwOverlay'), 'adminResetPwInput', 50);
+  openModalShell('resetPw', 'adminResetPwOverlay', 'adminResetPwInput');
 }
-function closeAdminResetPwModal() {
-  document.getElementById('adminResetPwOverlay').classList.remove('open');
-  if (!document.getElementById('drawer').classList.contains('open')) {
-    document.body.style.overflow = '';
-  }
+async function closeAdminResetPwModal({ force = false } = {}) {
+  if (!force && formIsDirty('resetPw') && !(await confirmDiscard())) return;
+  closeModalShell('resetPw', 'adminResetPwOverlay');
 }
 async function submitAdminResetPassword() {
   _setAuthError('adminResetPwError', '');
@@ -1761,7 +1744,7 @@ async function submitAdminResetPassword() {
       _setAuthError('adminResetPwError', pe || tr('users.resetFailed'));
       return;
     }
-    closeAdminResetPwModal();
+    await closeAdminResetPwModal({ force: true });
     await loadAdminUsers();
     toast(tr('users.reset'), 'ok');
   } catch (e) {

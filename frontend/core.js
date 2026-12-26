@@ -681,6 +681,20 @@ function _handleQueuedWrite(result, applyLocally) {
   return true;
 }
 
+// Toast for a write the server or the network refused. `key` says what failed
+// ("Ziel konnte nicht gespeichert werden."), the second sentence what helps.
+// The raw message (`API POST /goals → 500`) belongs in the console: useful
+// there, useless in a toast. Status 0 is _refuseUnconfirmedWrite, which has
+// already told the user why.
+function toastWriteError(e, key) {
+  console.warn('write failed', e);
+  if (e && e.status === 0) return;
+  let help = '';
+  if (_isOfflineWriteError(e)) help = tr('common.checkConnection');
+  else if (e && e.status >= 500) help = tr('common.tryLater');
+  toast(help ? `${tr(key)} ${help}` : tr(key), 'error');
+}
+
 function _propagateCsrfToken(token) {
   const t = token || '';
   try {
@@ -1037,6 +1051,16 @@ const _SETTINGS_DETAILS = [
 ];
 const _drawerSubs = ['dpReports', 'dpSettings', ..._SETTINGS_DETAILS];
 
+// The one place a drawer panel changes state. Panels that are not on screen
+// are only slid aside and faded out, so they also go inert — otherwise Tab
+// walks through every hidden settings page and scrolls them into view.
+function _setPanelState(id, state) {
+  const el = document.getElementById(id);
+  el.dataset.state = state;
+  el.inert = state !== 'active';
+}
+_drawerSubs.forEach((id) => _setPanelState(id, 'right'));
+
 // ≥768 px a settings sub-panel opens in the content pane (iPad Settings
 // split view) instead of squeezing into the 260-px sidebar, which keeps
 // showing the settings list. The panel node itself moves into
@@ -1045,9 +1069,9 @@ const _drawerSubs = ['dpReports', 'dpSettings', ..._SETTINGS_DETAILS];
 // take this path.
 const _settingsDetail = { id: null, home: null, next: null };
 
-// The settings list row that opens `panelId` (its data-args is ["dpX"]).
-function _settingsItem(panelId) {
-  return [...document.querySelectorAll('#dpSettings .drawer-nav-item')].find((btn) => {
+// The menu row in panel `inId` that opens `panelId` (its data-args is ["dpX"]).
+function _drawerItem(inId, panelId) {
+  return [...document.querySelectorAll(`#${inId} .drawer-nav-item`)].find((btn) => {
     try {
       return JSON.parse(btn.dataset.args || 'null')?.[0] === panelId;
     } catch (e) {
@@ -1057,7 +1081,7 @@ function _settingsItem(panelId) {
 }
 
 function _markSettingsItem(panelId) {
-  const current = panelId ? _settingsItem(panelId) : null;
+  const current = panelId ? _drawerItem('dpSettings', panelId) : null;
   document.querySelectorAll('#dpSettings .drawer-nav-item').forEach((btn) => {
     const on = btn === current;
     btn.classList.toggle('active', on);
@@ -1071,7 +1095,7 @@ function _openSettingsDetail(panelId) {
   const el = document.getElementById(panelId);
   Object.assign(_settingsDetail, { id: panelId, home: el.parentNode, next: el.nextSibling });
   document.getElementById('settingsHost').appendChild(el);
-  el.dataset.state = 'active';
+  _setPanelState(panelId, 'active');
   document.body.classList.add('settings-detail');
   _markSettingsItem(panelId);
   window.scrollTo(0, 0);
@@ -1085,13 +1109,13 @@ function _closeSettingsDetail(opts = {}) {
   if (!_settingsDetail.id) return false;
   const id = _settingsDetail.id;
   const el = document.getElementById(id);
-  el.dataset.state = 'right';
+  _setPanelState(id, 'right');
   _settingsDetail.home.insertBefore(el, _settingsDetail.next);
   Object.assign(_settingsDetail, { id: null, home: null, next: null });
   document.body.classList.remove('settings-detail');
   _markSettingsItem(null);
   if (opts.focusItem) {
-    const item = _settingsItem(id);
+    const item = _drawerItem('dpSettings', id);
     if (item) item.focus();
   }
   return true;
@@ -1102,8 +1126,15 @@ function drawerNav(panelId) {
     _openSettingsDetail(panelId);
   } else {
     const current = _drawerStack.length ? _drawerStack[_drawerStack.length - 1] : 'dpMain';
-    document.getElementById(current).dataset.state = 'left';
-    document.getElementById(panelId).dataset.state = 'active';
+    const hadFocus = document.getElementById(current).contains(document.activeElement);
+    _setPanelState(panelId, 'active');
+    // The pressed row is about to go inert, which would drop focus to <body>.
+    // preventScroll: the panel is still sliding in, and scrolling to it would
+    // shift the whole sidebar.
+    if (hadFocus) {
+      document.querySelector(`#${panelId} .drawer-back-btn`)?.focus({ preventScroll: true });
+    }
+    _setPanelState(current, 'left');
     _drawerStack.push(panelId);
     document.getElementById('drawer').classList.add('sub-active');
   }
@@ -1123,17 +1154,17 @@ function drawerBack() {
   if (!_drawerStack.length) return;
   const current = _drawerStack.pop();
   const prev = _drawerStack.length ? _drawerStack[_drawerStack.length - 1] : 'dpMain';
-  document.getElementById(current).dataset.state = 'right';
-  document.getElementById(prev).dataset.state = 'active';
+  const hadFocus = document.getElementById(current).contains(document.activeElement);
+  _setPanelState(prev, 'active');
+  if (hadFocus) _drawerItem(prev, current)?.focus({ preventScroll: true });
+  _setPanelState(current, 'right');
   if (!_drawerStack.length) document.getElementById('drawer').classList.remove('sub-active');
 }
 
 function _drawerResetPanels() {
   _closeSettingsDetail();
-  document.getElementById('dpMain').dataset.state = 'active';
-  _drawerSubs.forEach((id) => {
-    document.getElementById(id).dataset.state = 'right';
-  });
+  _setPanelState('dpMain', 'active');
+  _drawerSubs.forEach((id) => _setPanelState(id, 'right'));
   _drawerStack.length = 0;
   document.getElementById('drawer').classList.remove('sub-active');
 }
@@ -1157,6 +1188,7 @@ function _syncSidebarTogglePressed(collapsed) {
 function toggleSidebar() {
   const collapsed = document.documentElement.classList.toggle('sidebar-collapsed');
   _syncSidebarTogglePressed(collapsed);
+  _syncDrawerInert();
   try {
     localStorage.setItem('pocketlog.sidebarCollapsed', collapsed ? '1' : '0');
   } catch (e) {}
@@ -1175,12 +1207,14 @@ _syncDrawerInert();
 // focus, hit-testing and the accessibility tree in one attribute.
 //
 // Above the tablet breakpoint the same element is a permanently visible
-// sidebar — there it must stay reachable, which is also why openDrawer and
-// closeDrawer bail out in that mode.
+// sidebar — there it must stay reachable unless the user has collapsed it,
+// which is also why openDrawer and closeDrawer bail out in that mode.
 function _syncDrawerInert() {
   const drawer = document.getElementById('drawer');
   if (!drawer) return;
-  drawer.inert = !_mqTablet.matches && !drawer.classList.contains('open');
+  drawer.inert = _mqTablet.matches
+    ? document.documentElement.classList.contains('sidebar-collapsed')
+    : !drawer.classList.contains('open');
 }
 
 function openDrawer() {
@@ -1233,8 +1267,8 @@ _mqTablet.addEventListener('change', (e) => {
     // back to the drawer as its active sub-panel, as a phone would show it.
     const id = _settingsDetail.id;
     if (id && _closeSettingsDetail()) {
-      document.getElementById('dpSettings').dataset.state = 'left';
-      document.getElementById(id).dataset.state = 'active';
+      _setPanelState('dpSettings', 'left');
+      _setPanelState(id, 'active');
       _drawerStack.push(id);
     }
     return;
@@ -1243,7 +1277,7 @@ _mqTablet.addEventListener('change', (e) => {
   const top = _drawerStack[_drawerStack.length - 1];
   if (_SETTINGS_DETAILS.includes(top)) {
     _drawerStack.pop();
-    document.getElementById('dpSettings').dataset.state = 'active';
+    _setPanelState('dpSettings', 'active');
     _openSettingsDetail(top);
   }
   document.getElementById('drawer').classList.remove('open');
@@ -1344,7 +1378,9 @@ function trapFocusIn(rootEl, key) {
     const focusable = rootEl.querySelectorAll(
       'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
     );
-    const visible = Array.from(focusable).filter((el) => el.offsetParent !== null);
+    const visible = Array.from(focusable).filter(
+      (el) => el.offsetParent !== null && !el.closest('[inert]'),
+    );
     if (!visible.length) return;
     const first = visible[0];
     const last = visible[visible.length - 1];
@@ -1385,26 +1421,79 @@ function focusOnOpen(root, target, delay) {
   }, delay);
 }
 
-// Shared open/close tail for the edit modals (goals, budgets, recurring).
+// ── UNSAVED CHANGES ───────────────────────────────────────────────────────────
+// Closing an editor discards its draft, so an edited form asks first — the X,
+// the backdrop and Escape all land in the same close function. guardForm takes
+// the baseline once the form is filled; formIsDirty compares against it, which
+// tells a discarded draft from an untouched (or restored) form. `extra`
+// returns the state that lives outside the fields: chosen category, tags,
+// colour. Search fields are not form content and are left out.
+//
+// Close functions follow one shape:
+//   async function closeX({ force = false } = {}) {
+//     if (!force && formIsDirty('x') && !(await confirmDiscard())) return;
+//     releaseFormGuard('x');
+//     …
+// Callers that close *after* persisting (save, delete, offline enqueue) pass
+// force:true; without it they would ask about changes they just wrote.
+const _formGuards = new Map();
+
+function guardForm(key, overlayId, extra = () => null) {
+  const read = () => {
+    const fields = document.querySelectorAll(
+      `#${overlayId} :is(input, select, textarea)[id]:not([type="search"])`,
+    );
+    const values = [...fields].map((el) => (el.type === 'checkbox' ? el.checked : el.value.trim()));
+    return JSON.stringify([values, extra()]);
+  };
+  _formGuards.set(key, { read, baseline: read() });
+}
+
+function formIsDirty(key) {
+  const guard = _formGuards.get(key);
+  return !!guard && guard.read() !== guard.baseline;
+}
+
+function releaseFormGuard(key) {
+  _formGuards.delete(key);
+}
+
+function confirmDiscard() {
+  return confirmAction({
+    title: tr('common.discardTitle'),
+    message: tr('common.discardMessage'),
+    confirmLabel: tr('common.discardConfirm'),
+    cancelLabel: tr('common.keepEditing'),
+    destructive: true,
+  });
+}
+
+// Shared open/close tail for the form modals (goals, budgets, recurring,
+// password, users, API keys).
 // openModalShell: call AFTER the modal's fields are populated — it records the
 // previously focused element, reveals the overlay, locks body scroll, moves
 // focus to the first field once the open transition starts, and arms the Tab
 // focus-trap. closeModalShell reverses it. `key` is the focus-trap/restore
 // bucket, `overlayId` the .modal-overlay element, `focusId` the field to focus
-// on open. Per-modal state resets (e.g. editingId) stay in the caller. (Named
-// *Shell to avoid colliding with booking.js's own openModal/closeModal, which
+// on open; `extra` goes to guardForm. Per-modal state resets (e.g. editingId)
+// stay in the caller. (Named *Shell to avoid colliding with booking.js's own openModal/closeModal, which
 // share this global script scope.)
-function openModalShell(key, overlayId, focusId) {
+function openModalShell(key, overlayId, focusId, extra) {
   rememberModalFocus(key);
   document.getElementById(overlayId).classList.add('open');
   document.body.style.overflow = 'hidden';
   focusOnOpen(document.getElementById(overlayId), focusId, 200);
   trapFocusIn(document.querySelector('#' + overlayId + ' .modal'), key);
+  guardForm(key, overlayId, extra);
 }
 
 function closeModalShell(key, overlayId) {
+  releaseFormGuard(key);
   document.getElementById(overlayId).classList.remove('open');
-  document.body.style.overflow = '';
+  // Opened from the drawer: the scroll lock is still the drawer's.
+  if (!document.getElementById('drawer').classList.contains('open')) {
+    document.body.style.overflow = '';
+  }
   releaseFocusTrap(key);
   restoreModalFocus(key);
 }

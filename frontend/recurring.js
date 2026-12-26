@@ -62,66 +62,76 @@ function _recurringFormatDate(iso) {
 }
 
 // ---- Live "next booking" preview (mirrors backend recurring.py) ----
-// Interval-independent, anchored at max(today, start_date) so it
-// matches the cursor the backend recomputes on save. The pure schedule
-// math (_recurringFirstOnOrAfter, _recurringNextOccurrence, _recurringCmp
-// and friends) lives in utils.js (loaded before this file).
-// The next booking that will actually happen: walk the schedule from
-// the start date through its rhythm (interval-aware) until the first
-// occurrence after today — exactly what create + catch-up produce —
-// then apply the end-date / count limit. Returns an ISO date or null.
-function _recurringComputeNextPreview(f) {
-  if (!f.startDate) return null;
-  const [sy, sm, sd] = f.startDate.split('-').map(Number);
+// The walk itself is pure (_recurringPreview in utils.js); these wrappers
+// supply today's date and what the edited rule has already booked.
+function _todayIso() {
   const now = new Date();
-  const today = { y: now.getFullYear(), m: now.getMonth() + 1, d: now.getDate() };
-  let cur = _recurringFirstOnOrAfter(f.frequency, { y: sy, m: sm, d: sd }, f.weekday, f.dayOfMonth);
-  let count = 0;
-  let guard = 0;
-  while (cur && _recurringCmp(cur, today) <= 0 && guard++ < 5000) {
-    count += 1;
-    if (f.maxOccurrences && count >= f.maxOccurrences) {
-      cur = null;
-      break;
-    }
-    cur = _recurringNextOccurrence(f.frequency, f.interval, cur, f.weekday, f.dayOfMonth);
-  }
-  if (cur && f.endDate) {
-    const [ey, em, ed] = f.endDate.split('-').map(Number);
-    if (_recurringCmp(cur, { y: ey, m: em, d: ed }) > 0) cur = null;
-  }
-  if (!cur) return null;
-  const mm = String(cur.m).padStart(2, '0');
-  const dd = String(cur.d).padStart(2, '0');
-  return `${cur.y}-${mm}-${dd}`;
+  return _iso(now.getFullYear(), now.getMonth(), now.getDate());
 }
-// Recompute the status hint live from the current form inputs.
-// Paused (editing an inactive rule) takes precedence over the date.
-function _refreshRecurringPreview() {
+
+function _recurringSchedule(rule) {
+  return {
+    frequency: rule.frequency,
+    interval: rule.interval,
+    weekday: rule.weekday,
+    dayOfMonth: rule.day_of_month,
+    startDate: rule.start_date,
+    endDate: rule.end_date,
+    maxOccurrences: rule.max_occurrences,
+  };
+}
+
+// Schedule `f` as a new rule (no `rule`) or as an edit of the saved `rule`.
+function _recurringPreviewFor(f, rule) {
+  const today = _todayIso();
+  if (!rule) return _recurringPreview(f, today);
+  const skips = rule.skips || [];
+  // Today counts as handled when the saved schedule hits it but the server's
+  // cursor has already moved on.
+  const saved = { ..._recurringSchedule(rule), maxOccurrences: null };
+  const cursor = rule.next_occurrence_date;
+  const todayHandled =
+    (!cursor || cursor > today) &&
+    _recurringPreview(saved, today, { editing: true, skips }).dueNow > 0;
+  return _recurringPreview(f, today, {
+    editing: true,
+    todayHandled,
+    booked: rule.occurrences_count || 0,
+    skips,
+  });
+}
+
+function _setRecurringHint(text) {
   const line = document.getElementById('recEditStatusHint');
-  const btn = document.getElementById('recSkipNextBtn');
-  if (!line) return;
+  line.textContent = text;
+  line.hidden = !text;
+}
+
+function _editedRecurringRule() {
+  return appState.recurring.rules.find((x) => x.id === appState.recurring.editingId);
+}
+
+// Recompute the status hint live from the current form inputs: what Save books
+// right away, then the next date. Paused takes precedence, unless the schedule
+// has nothing left anyway.
+function _refreshRecurringPreview() {
   const f = _recurringPayloadFromForm();
-  if (!f.active) {
-    line.textContent = tr('recurring.pausedHint');
-    line.hidden = false;
-    if (btn) btn.disabled = true;
-    return;
-  }
-  if (!f.startDate) {
-    line.hidden = true;
-    return;
-  }
-  const nextIso = _recurringComputeNextPreview(f);
-  line.textContent = nextIso
-    ? tr('recurring.nextRun', { date: _recurringFormatDate(nextIso) })
-    : tr('recurring.nextRunNone');
-  line.hidden = false;
-  // Restore skip button to server-cursor state when toggling back to active.
-  if (btn && appState.recurring.editingId) {
-    const cur = appState.recurring.rules.find((x) => x.id === appState.recurring.editingId);
-    btn.disabled = !cur?.next_occurrence_date;
-  }
+  const rule = _editedRecurringRule();
+  // Only usable while there is a live next occurrence on the server.
+  document.getElementById('recSkipNextBtn').disabled = !f.active || !rule?.next_occurrence_date;
+  if (!f.startDate) return _setRecurringHint('');
+  const { dueNow, next } = _recurringPreviewFor(f, rule);
+  if (!dueNow && !next) return _setRecurringHint(tr('recurring.nextRunNone'));
+  if (!f.active) return _setRecurringHint(tr('recurring.pausedHint'));
+  const parts = [];
+  if (dueNow === 1) parts.push(tr('recurring.booksNowOne'));
+  if (dueNow > 1) parts.push(tr('recurring.booksNow', { count: dueNow }));
+  parts.push(
+    next
+      ? tr('recurring.nextRun', { date: _recurringFormatDate(next) })
+      : tr('recurring.nextRunNone'),
+  );
+  _setRecurringHint(parts.join(' '));
 }
 
 async function renderRecurringView() {
@@ -138,31 +148,15 @@ async function renderRecurringView() {
   el.innerHTML = sorted
     .map((r) => {
       const summary = _recurringSummary(r);
-      // Use server cursor when available (exact, honours skips); fall back to
-      // the schedule walk so active rules with a future start date always
-      // show a date rather than the "Pausiert" fallback text.
-      const _nextDate =
-        r.next_occurrence_date ||
-        (r.active
-          ? _recurringComputeNextPreview({
-              frequency: r.frequency,
-              interval: r.interval,
-              weekday: r.weekday,
-              dayOfMonth: r.day_of_month,
-              startDate: r.start_date,
-              endDate: r.end_date,
-              maxOccurrences: r.max_occurrences,
-              active: true,
-            })
-          : null);
+      const state = _recurringState(r);
       const statusLine =
-        r.active && _nextDate
-          ? tr('recurring.nextRunCard', { date: _recurringFormatDate(_nextDate) })
-          : tr('recurring.inactive');
+        state === 'active'
+          ? tr('recurring.nextRunCard', { date: _recurringFormatDate(r.next_occurrence_date) })
+          : tr(state === 'ended' ? 'recurring.ended' : 'recurring.inactive');
       // Signed like every list row — colour alone must not carry the
       // direction (DESIGN_CONVENTIONS.md → Colour & Theming).
       const amount = fmtSignedCurrency(r.amount, r.type);
-      const inactiveCls = r.active ? '' : ' is-inactive';
+      const inactiveCls = state === 'active' ? '' : ' is-inactive';
       const cat = appState.ledger.categories.find((c) => c.id === r.category_id);
       const catColor = cat?.color || 'var(--accent)';
       return `<div class="recurring-card${inactiveCls}">
@@ -241,40 +235,17 @@ function _renderRecurringSkipsList(rule) {
     .join('');
 }
 
-// Consolidated status line under the start date (edit only). A
-// paused rule takes precedence over the next-run date; the skip
-// button is only usable when there is a live next occurrence.
+// Status line for the rule as saved, before anything is edited: the server's
+// cursor is exact, so it wins over the local walk.
 function _updateRecurringStatusHint(rule) {
-  const line = document.getElementById('recEditStatusHint');
-  const btn = document.getElementById('recSkipNextBtn');
-  if (!line) return;
-  if (rule && rule.active === false) {
-    line.textContent = tr('recurring.pausedHint');
-    line.hidden = false;
-    if (btn) btn.disabled = true;
-  } else {
-    // Prefer the server cursor (exact, honours skips); fall back to the
-    // schedule walk for active rules whose cursor is not yet set
-    // (e.g. a future-start rule the catch-up hasn't touched yet).
-    const nextIso =
-      (rule && rule.next_occurrence_date) ||
-      (rule && rule.active
-        ? _recurringComputeNextPreview({
-            frequency: rule.frequency,
-            interval: rule.interval,
-            weekday: rule.weekday,
-            dayOfMonth: rule.day_of_month,
-            startDate: rule.start_date,
-            endDate: rule.end_date,
-            maxOccurrences: rule.max_occurrences,
-            active: true,
-          })
-        : null);
-    line.textContent = nextIso
-      ? tr('recurring.nextRun', { date: _recurringFormatDate(nextIso) })
-      : tr('recurring.nextRunNone');
-    line.hidden = false;
-    if (btn) btn.disabled = !rule?.next_occurrence_date;
+  const state = _recurringState(rule);
+  document.getElementById('recSkipNextBtn').disabled = state !== 'active';
+  if (state === 'ended') _setRecurringHint(tr('recurring.nextRunNone'));
+  else if (state === 'paused') _setRecurringHint(tr('recurring.pausedHint'));
+  else {
+    _setRecurringHint(
+      tr('recurring.nextRun', { date: _recurringFormatDate(rule.next_occurrence_date) }),
+    );
   }
 }
 
@@ -347,10 +318,15 @@ function openRecurringModal(id) {
     deleteBtn.style.display = 'none';
     skipsGroup.hidden = true;
   }
-  openModalShell('recurring', 'recurringModalOverlay', 'recEditName');
+  openModalShell('recurring', 'recurringModalOverlay', 'recEditName', () => [
+    catChooserValue('recurring'),
+    appState.recurring.validity,
+    [...appState.recurring.tags].sort(),
+  ]);
 }
 
-function closeRecurringModal() {
+async function closeRecurringModal({ force = false } = {}) {
+  if (!force && formIsDirty('recurring') && !(await confirmDiscard())) return;
   appState.recurring.editingId = null;
   closeModalShell('recurring', 'recurringModalOverlay');
 }
@@ -449,23 +425,28 @@ async function saveRecurringEdit() {
     max_occurrences: f.maxOccurrences,
     active: f.active,
   };
+  const editId = appState.recurring.editingId;
   try {
-    if (appState.recurring.editingId) {
-      await api('PUT', `/recurring/${appState.recurring.editingId}`, payload);
-    } else {
-      const created = await api('POST', '/recurring', payload);
-      const count = created && created.materialized_count;
-      if (count > 0) {
-        // Same wording as the startup catch-up toast: a backdated rule
-        // materializes its past bookings server-side on create.
-        toast(
-          count === 1
-            ? tr('recurring.materializedBannerOne')
-            : tr('recurring.materializedBanner', { count }),
-        );
-      }
+    const result = editId
+      ? await api('PUT', `/recurring/${editId}`, payload)
+      : await api('POST', '/recurring', payload);
+    await closeRecurringModal({ force: true });
+    if (
+      _handleQueuedWrite(result, () =>
+        _applyRecurringLocally(editId ? 'PUT' : 'POST', editId, payload),
+      )
+    )
+      return;
+    const count = editId ? 0 : result && result.materialized_count;
+    if (count > 0) {
+      // Same wording as the startup catch-up toast: a backdated rule
+      // materializes its past bookings server-side on create.
+      toast(
+        count === 1
+          ? tr('recurring.materializedBannerOne')
+          : tr('recurring.materializedBanner', { count }),
+      );
     }
-    closeRecurringModal();
     await loadRecurringRules();
     if (appState.nav.activePanel === 'recurring') await renderRecurringView();
     // Re-fetch the ledger right away: a backdated create materializes
@@ -475,15 +456,39 @@ async function saveRecurringEdit() {
     _invalidateLocalTxCache();
     await loadAndRender();
   } catch (e) {
-    const msg = e && e.message ? e.message : '';
-    if (msg.includes('409')) {
-      toast(tr('recurring.duplicateName'), 'error');
-    } else if (msg.includes('422')) {
-      toast(tr('recurring.saveFailed'), 'error');
-    } else {
-      toast(tr('recurring.saveFailed') + ' ' + msg, 'error');
-    }
+    if (e.status === 409) toast(tr('recurring.duplicateName'), 'error');
+    else if (e.detail === 'backdate too far') toast(tr('recurring.backdateTooFar'), 'error');
+    else toastWriteError(e, 'recurring.saveFailed');
   }
+}
+
+// Mirror a rule create/edit/delete/skip into the in-memory list for the
+// offline queued path; the next sync reload reconciles it. The cursor is
+// computed like the server will, so the card shows a next date instead of
+// "ended". A create's bookings are only written by the server; until then an
+// occurrence due today is itself the next one.
+function _applyRecurringLocally(method, id, payload) {
+  const list = appState.recurring.rules;
+  const i = list.findIndex((r) => r.id === Number(id));
+  if (method === 'DELETE') {
+    if (i >= 0) list.splice(i, 1);
+  } else if (method === 'SKIP') {
+    const rule = list[i];
+    if (!rule) return;
+    rule.skips = [...(rule.skips || []), rule.next_occurrence_date];
+    rule.next_occurrence_date = _recurringPreviewFor(_recurringSchedule(rule), rule).next;
+  } else if (method === 'UNSKIP') {
+    const rule = list[i];
+    if (rule) rule.skips = (rule.skips || []).filter((iso) => iso !== payload);
+  } else {
+    const saved = method === 'PUT' ? list[i] : null;
+    if (method === 'PUT' && !saved) return;
+    const { dueNow, next } = _recurringPreviewFor(_recurringSchedule(payload), saved);
+    const fields = { ...payload, next_occurrence_date: dueNow ? _todayIso() : next };
+    if (saved) Object.assign(saved, fields);
+    else list.push({ id: -Date.now(), occurrences_count: 0, skips: [], ...fields });
+  }
+  if (appState.nav.activePanel === 'recurring') renderRecurringView();
 }
 
 async function deleteRecurringEdit() {
@@ -494,44 +499,59 @@ async function deleteRecurringEdit() {
     confirmLabel: tr('common.delete'),
   });
   if (!ok) return;
+  const editId = appState.recurring.editingId;
   try {
-    await api('DELETE', `/recurring/${appState.recurring.editingId}`);
-    closeRecurringModal();
+    const result = await api('DELETE', `/recurring/${editId}`);
+    await closeRecurringModal({ force: true });
+    if (_handleQueuedWrite(result, () => _applyRecurringLocally('DELETE', editId))) return;
     await loadRecurringRules();
     if (appState.nav.activePanel === 'recurring') await renderRecurringView();
     _invalidateLocalTxCache();
   } catch (e) {
-    toast(tr('tx.deleteFailed') + e.message, 'error');
+    toastWriteError(e, 'recurring.deleteFailed');
   }
 }
 
 async function skipNextRecurringOccurrence() {
-  if (!appState.recurring.editingId) return;
+  const editId = appState.recurring.editingId;
+  if (!editId) return;
   try {
-    const res = await api('POST', `/recurring/${appState.recurring.editingId}/skip-next`);
-    if (res && res.skipped_date) {
-      toast(tr('recurring.skipNextDone', { date: _recurringFormatDate(res.skipped_date) }));
+    const res = await api('POST', `/recurring/${editId}/skip-next`);
+    if (!_handleQueuedWrite(res, () => _applyRecurringLocally('SKIP', editId))) {
+      if (res && res.skipped_date) {
+        toast(tr('recurring.skipNextDone', { date: _recurringFormatDate(res.skipped_date) }));
+      }
+      await loadRecurringRules();
+      if (appState.nav.activePanel === 'recurring') await renderRecurringView();
     }
-    await loadRecurringRules();
-    const refreshed = appState.recurring.rules.find((x) => x.id === appState.recurring.editingId);
-    _updateRecurringStatusHint(refreshed);
-    _renderRecurringSkipsList(refreshed);
-    if (appState.nav.activePanel === 'recurring') await renderRecurringView();
+    _syncRecurringSkips();
   } catch (e) {
-    toast(tr('recurring.skipNextFailed'), 'error');
+    toastWriteError(e, 'recurring.skipNextFailed');
   }
 }
 
 async function unskipRecurringOccurrence(iso) {
-  if (!appState.recurring.editingId || !iso) return;
+  const editId = appState.recurring.editingId;
+  if (!editId || !iso) return;
   try {
-    await api('DELETE', `/recurring/${appState.recurring.editingId}/skip/${iso}`);
-    await loadRecurringRules();
-    const refreshed = appState.recurring.rules.find((x) => x.id === appState.recurring.editingId);
-    _renderRecurringSkipsList(refreshed);
+    const res = await api('DELETE', `/recurring/${editId}/skip/${iso}`);
+    if (!_handleQueuedWrite(res, () => _applyRecurringLocally('UNSKIP', editId, iso))) {
+      await loadRecurringRules();
+    }
+    _syncRecurringSkips();
   } catch (e) {
-    toast(tr('recurring.unskipFailed'), 'error');
+    toastWriteError(e, 'recurring.unskipFailed');
   }
+}
+
+// Skipping saves at once, next to form fields that may still be unsaved —
+// refresh only the parts it changes.
+function _syncRecurringSkips() {
+  const rule = _editedRecurringRule();
+  _renderRecurringSkipsList(rule);
+  if (!rule) return;
+  if (formIsDirty('recurring')) _refreshRecurringPreview();
+  else _updateRecurringStatusHint(rule);
 }
 
 function _invalidateLocalTxCache() {

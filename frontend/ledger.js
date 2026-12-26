@@ -387,8 +387,8 @@ function openModalForCategory(catId) {
   resetCatChooser('transaction', catId);
   remeasureCatChooser('transaction');
   // The preset is part of the opening state, not a user edit: re-take the
-  // pristine snapshot so an untouched form closes without "Discard?".
-  appState.form.pristine = _bookingFormSnapshot();
+  // baseline so an untouched form closes without "Discard?".
+  guardBookingForm();
 }
 
 async function showTransactionsForCategory(catId) {
@@ -584,7 +584,7 @@ function attachSwipeHandlers(container) {
           updateSyncBadge();
           return;
         }
-        toast(tr('tx.deleteFailed') + err.message, 'error');
+        toastWriteError(err, 'tx.deleteFailed');
         row.classList.remove('swiped');
       }
     };
@@ -725,7 +725,7 @@ async function bulkApply(op) {
       toast(tr('selection.queuedOffline'));
       return;
     }
-    toast(tr('selection.failed') + (e.message || ''), 'error');
+    toastWriteError(e, 'selection.failed');
   }
 }
 

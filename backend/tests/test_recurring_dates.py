@@ -284,3 +284,53 @@ def test_subtract_months_jan_to_prev_year_dec():
     from app.crud import _subtract_months
 
     assert _subtract_months(date(2026, 1, 15), 1) == date(2025, 12, 15)
+
+
+# ---- next_scheduled_on_or_after (rule edited later) ----
+
+
+def _scheduled(floor: date, handled: set[date] | None = None, **kwargs):
+    return recurring_dates.next_scheduled_on_or_after(
+        _rule(**kwargs), floor, handled or set()
+    )
+
+
+def test_scheduled_keeps_the_month_of_long_intervals():
+    start = date(2026, 3, 28)
+    floor = date(2026, 12, 25)
+    base = dict(start_date=start, day_of_month=28)
+    assert _scheduled(floor, frequency="yearly", **base) == date(2027, 3, 28)
+    assert _scheduled(floor, frequency="quarterly", **base) == date(2026, 12, 28)
+    assert _scheduled(date(2027, 1, 1), interval=3, **base) == date(2027, 3, 28)
+
+
+def test_scheduled_keeps_the_phase_of_daily_and_weekly_intervals():
+    start = date(2020, 1, 6)  # Monday
+    floor = date(2026, 12, 25)
+    every_10 = _scheduled(
+        floor, frequency="daily", interval=10, day_of_month=None, start_date=start
+    )
+    assert floor <= every_10 < date(2027, 1, 4)
+    assert (every_10 - start).days % 10 == 0
+    fortnightly = _scheduled(
+        floor,
+        frequency="weekly",
+        interval=2,
+        weekday=0,
+        day_of_month=None,
+        start_date=start,
+    )
+    assert fortnightly.weekday() == 0
+    assert floor <= fortnightly < date(2027, 1, 8)
+    assert (fortnightly - start).days % 14 == 0
+
+
+def test_scheduled_steps_over_handled_dates_and_honours_the_end():
+    floor = date(2026, 5, 1)
+    assert _scheduled(floor) == floor
+    assert _scheduled(floor, {floor, date(2026, 6, 1)}) == date(2026, 7, 1)
+    assert _scheduled(floor, {floor}, end_date=date(2026, 5, 31)) is None
+    daily = dict(frequency="daily", day_of_month=None, end_date=date(2026, 4, 1))
+    assert _scheduled(floor, **daily) is None
+    assert _scheduled(floor, max_occurrences=2, occurrences_count=2) is None
+    assert _scheduled(floor, start_date=date(2026, 9, 1)) == date(2026, 9, 1)

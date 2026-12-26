@@ -127,8 +127,11 @@ function _relayoutGoalTargets() {
   });
 }
 
-function _goalAmountValue(id) {
-  return parseAmount(document.getElementById(id).value);
+// `optional` fields show 0,00 as their placeholder and mean it: left empty,
+// they count as zero. NaN still marks input that isn't a number.
+function _goalAmountValue(id, { optional = false } = {}) {
+  const raw = document.getElementById(id).value.trim();
+  return optional && !raw ? 0 : parseAmount(raw);
 }
 
 // Categories that already carry a goal. `exceptId` keeps the goal being
@@ -248,10 +251,14 @@ function openGoalModal(id) {
   }
   onGoalDirectionChange();
   renderGoalColorSwatches();
-  openModalShell('goal', 'goalModalOverlay', 'goalEditName');
+  openModalShell('goal', 'goalModalOverlay', 'goalEditName', () => [
+    catChooserValue('goal'),
+    appState.goals.editingColor,
+  ]);
 }
 
-function closeGoalModal() {
+async function closeGoalModal({ force = false } = {}) {
+  if (!force && formIsDirty('goal') && !(await confirmDiscard())) return;
   appState.goals.editingId = null;
   closeModalShell('goal', 'goalModalOverlay');
 }
@@ -260,8 +267,10 @@ async function saveGoalEdit() {
   const name = document.getElementById('goalEditName').value.trim();
   const direction = document.getElementById('goalEditDirection').value;
   const categoryId = catChooserValue('goal');
-  const initial = _goalAmountValue('goalEditInitial');
-  const target = _goalAmountValue('goalEditTarget');
+  // "Already saved" and "target remaining" are usually zero; the amount that
+  // defines the goal (target, or starting debt) has to be entered.
+  const initial = _goalAmountValue('goalEditInitial', { optional: direction === 'save_up' });
+  const target = _goalAmountValue('goalEditTarget', { optional: direction === 'pay_down' });
   const startDate = document.getElementById('goalEditStartDate').value;
   if (!name) {
     toast(tr('common.nameRequired'), 'error');
@@ -300,7 +309,7 @@ async function saveGoalEdit() {
     const result = editId
       ? await api('PUT', `/goals/${editId}`, payload)
       : await api('POST', '/goals', payload);
-    closeGoalModal();
+    await closeGoalModal({ force: true });
     if (
       _handleQueuedWrite(result, () => _applyGoalLocally(editId ? 'PUT' : 'POST', editId, payload))
     )
@@ -313,7 +322,7 @@ async function saveGoalEdit() {
     } else if (e.message && e.message.includes('422')) {
       toast(tr('goals.invalidAmounts'), 'error');
     } else {
-      toast(tr('tx.saveFailed') + e.message, 'error');
+      toastWriteError(e, 'goals.saveFailed');
     }
   }
 }
@@ -345,11 +354,11 @@ async function deleteGoalEdit() {
   const editId = appState.goals.editingId;
   try {
     const result = await api('DELETE', `/goals/${editId}`);
-    closeGoalModal();
+    await closeGoalModal({ force: true });
     if (_handleQueuedWrite(result, () => _applyGoalLocally('DELETE', editId))) return;
     await loadGoals();
     if (appState.nav.activePanel === 'goals') await renderGoalsView();
   } catch (e) {
-    toast(tr('tx.deleteFailed') + e.message, 'error');
+    toastWriteError(e, 'goals.deleteFailed');
   }
 }
