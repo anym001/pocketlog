@@ -13,7 +13,14 @@ const dialog = (page) => page.locator('.confirm-modal');
 test.beforeEach(async ({ page }) => {
   await loginViaApi(page.context());
   await bootIntoApp(page);
-  // The assertions below read German copy; the shared account may not be.
+  // The assertions below read German copy; the shared account may not be. Its
+  // own locale arrives after the boot, so let that land first: it would switch
+  // the page back in the middle of a test.
+  await expect
+    .poll(() =>
+      page.evaluate(async () => (await api('GET', '/settings')).locale === I18N.getLocale()),
+    )
+    .toBe(true);
   await page.evaluate(() => I18N.setLocale('de-DE'));
 });
 
@@ -191,9 +198,18 @@ test('a new rule announces what saving books, and ends as "Beendet"', async ({ p
   await expect(card).not.toContainText('Pausiert');
 });
 
-// setOffline reaches the page and its service worker one after the other, and
-// writes go out through the worker. /api/health is never cached, so asking for
-// it shows which side of the switch the worker is on.
+// Writes go out through the service worker, which setOffline does not cover
+// reliably: some Playwright versions never reach it, others a moment after the
+// page. So the worker's network is cut and restored directly. /api/health is
+// never cached; asking for it shows what the worker really gets.
+async function setWorkerOnline(page, online) {
+  const [worker] = page.context().serviceWorkers();
+  await worker.evaluate((on) => {
+    self._realFetch ??= self.fetch;
+    self.fetch = on ? self._realFetch : () => Promise.reject(new TypeError('offline'));
+  }, online);
+}
+
 const workerOnline = (page, online) =>
   expect
     .poll(() =>
@@ -216,6 +232,7 @@ test('offline: a new rule shows at once and the header stops claiming "saved"', 
   const dot = page.locator('#syncDot');
   await expect(dot).not.toHaveClass(/offline/);
 
+  await setWorkerOnline(page, false);
   await context.setOffline(true);
   await expect(dot).toHaveClass(/offline/);
   await workerOnline(page, false);
@@ -232,6 +249,7 @@ test('offline: a new rule shows at once and the header stops claiming "saved"', 
   await expect(card).toContainText('Nächste: ');
   await expect(page.locator('#syncBadge')).toHaveText('1');
 
+  await setWorkerOnline(page, true);
   await context.setOffline(false);
   // The page syncs on its own. If it was faster than the worker, the write is
   // still waiting, and the sync button sends it.
