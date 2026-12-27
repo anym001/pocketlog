@@ -86,6 +86,8 @@
     "savePassword": "Save password",
     "loggedInAs": "Signed in as {name}",
     "badCredentials": "Username or password is incorrect.",
+    "tooManyAttempts": "Too many attempts. Wait {n} seconds and try again.",
+    "tooManyAttemptsOne": "Too many attempts. Wait 1 second and try again.",
     "offline": "No internet connection. Sign-in unavailable.",
     "passwordsMismatch": "The passwords don’t match.",
     "setupFailed": "Setup failed. Check your input and try again.",

@@ -89,7 +89,7 @@ async function submitLogin() {
       const secs = data.retry_after || 1;
       _setAuthError(
         'loginError',
-        `Zu viele Versuche. Warte ${secs} Sekunden und versuche es erneut.`,
+        tr(secs === 1 ? 'auth.tooManyAttemptsOne' : 'auth.tooManyAttempts', { n: secs }),
       );
       return;
     }
