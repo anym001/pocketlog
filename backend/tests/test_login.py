@@ -1,4 +1,4 @@
-"""Login-Endpoint: Erfolg, Fehler, Lockout, Cookies, Sliding-Refresh."""
+"""Login endpoint: success, failure, lockout, cookies, sliding refresh."""
 
 from __future__ import annotations
 
@@ -27,12 +27,12 @@ def test_login_success_sets_cookies_and_returns_user(app, regular_user):
     csrf = body["user"]["csrf_token"]
     assert len(csrf) == 64
 
-    # Beide Cookies da; Session HttpOnly, CSRF nicht. Der TestClient
-    # exponiert nur den Wert, das HttpOnly-Flag ist im Set-Cookie-Header.
+    # Both cookies are there; session HttpOnly, CSRF not. The TestClient only
+    # exposes the value, the HttpOnly flag is in the Set-Cookie header.
     assert "pocketlog_session" in client.cookies
     assert "pocketlog_csrf" in client.cookies
 
-    # Set-Cookie-Header inspizieren auf HttpOnly + SameSite=lax.
+    # Inspect the Set-Cookie header for HttpOnly + SameSite=lax.
     cookies_header = res.headers.get_list("set-cookie")
     session_cookies = [c for c in cookies_header if c.startswith("pocketlog_session=")]
     assert any("HttpOnly" in c for c in session_cookies)
@@ -50,9 +50,8 @@ def test_login_wrong_password_returns_401(app, regular_user):
 
 
 def test_login_unknown_user_returns_401(app):
-    """Unbekannter User darf nicht über den Status-Code von „Passwort
-    falsch" unterscheidbar sein — beide antworten 401 mit demselben
-    Body."""
+    """An unknown user must not be distinguishable from "wrong password" by
+    status code: both answer 401 with the same body."""
     client = _fresh(app)
     res = client.post(
         "/api/auth/login",
@@ -63,7 +62,7 @@ def test_login_unknown_user_returns_401(app):
 
 
 def test_login_inactive_user_is_rejected(app, db_session, regular_user):
-    """Deaktivierte User können sich nicht einloggen."""
+    """Deactivated users can't sign in."""
     from app import crud
 
     crud.deactivate_user(db_session, regular_user)
@@ -77,7 +76,7 @@ def test_login_inactive_user_is_rejected(app, db_session, regular_user):
 
 
 def test_login_remember_me_sets_longer_cookie(app, regular_user):
-    """remember_me=True liefert eine längere Cookie-Max-Age."""
+    """remember_me=True yields a longer cookie Max-Age."""
     client = _fresh(app)
     res = client.post(
         "/api/auth/login",
@@ -102,8 +101,8 @@ def test_login_remember_me_sets_longer_cookie(app, regular_user):
 def test_login_user_with_force_change_password_can_log_in_but_is_blocked(
     app, db_session
 ):
-    """Ein User mit ``force_change_password=true`` darf einloggen, aber
-    jeder normale API-Endpoint antwortet mit 403."""
+    """A user with ``force_change_password=true`` may sign in, but every
+    regular API endpoint answers 403."""
     from app import crud
 
     user = crud.create_user(
@@ -129,11 +128,10 @@ def test_login_user_with_force_change_password_can_log_in_but_is_blocked(
 
 
 def test_login_lockout_after_five_failures(app, regular_user):
-    """Nach 5 Fehlversuchen antwortet das Backend mit 429 + Retry-After.
-    Der reguläre User wird zwischen den Tests neu erzeugt, also start
-    der Counter bei 0."""
+    """After 5 failed attempts the backend answers 429 + Retry-After. The
+    regular user is recreated between tests, so the counter starts at 0."""
     client = _fresh(app)
-    # Vier Versuche – noch kein Lockout
+    # Four attempts: no lockout yet.
     for _ in range(4):
         res = client.post(
             "/api/auth/login",
@@ -141,7 +139,7 @@ def test_login_lockout_after_five_failures(app, regular_user):
         )
         assert res.status_code == 401
 
-    # 5. Versuch trippt den Lockout — Antwort ist 429
+    # The 5th attempt triggers the lockout: the answer is 429.
     res = client.post(
         "/api/auth/login",
         json={"username": regular_user.username, "password": "wrong"},
@@ -156,7 +154,7 @@ def test_login_lockout_after_five_failures(app, regular_user):
 def test_login_success_clears_lockout_state(app, regular_user, db_session):
     """Erfolgreicher Login resettet failed_login_count + lockout_until."""
     client = _fresh(app)
-    # 4 Fehlversuche, dann richtiger Login.
+    # 4 failed attempts, then a correct login.
     for _ in range(4):
         client.post(
             "/api/auth/login",
@@ -182,15 +180,15 @@ def test_login_with_invalid_payload_returns_422(app):
 
 
 def test_me_requires_session_cookie(app):
-    """``GET /api/auth/me`` ohne Session-Cookie → 401."""
+    """``GET /api/auth/me`` without a session cookie → 401."""
     fresh = TestClient(app)
     res = fresh.get("/api/auth/me")
     assert res.status_code == 401
 
 
 def test_session_absolute_expiry_kills_session(app, regular_user, db_session):
-    """Wenn ``absolute_expires_at`` überschritten ist, ist die Session
-    weg — kein Sliding-Refresh kann das verlängern."""
+    """Once ``absolute_expires_at`` has passed the session is gone; no sliding
+    refresh can extend it."""
     from app import auth, models
 
     # Login → Session-Row holen
@@ -217,7 +215,7 @@ def test_session_absolute_expiry_kills_session(app, regular_user, db_session):
         sa_select(models.Session).where(models.Session.user_id == regular_user.id)
     )
     assert session is not None
-    # Absolute Frist auf gerade-eben gesetzt → nächster Request scheitert.
+    # Absolute expiry set to just now → the next request fails.
     session.absolute_expires_at = auth._utcnow() - timedelta(seconds=1)
     db_session.commit()
 
@@ -226,8 +224,8 @@ def test_session_absolute_expiry_kills_session(app, regular_user, db_session):
 
 
 def test_session_sliding_refresh_extends_expires_at(app, regular_user, db_session):
-    """Nach einem authentifizierten Request, der jenseits des
-    Refresh-Damper-Fensters liegt, wandert ``expires_at`` nach vorne."""
+    """After an authenticated request outside the refresh damper window,
+    ``expires_at`` moves forward."""
     from sqlalchemy import select as sa_select
 
     from app import auth, models
@@ -243,8 +241,8 @@ def test_session_sliding_refresh_extends_expires_at(app, regular_user, db_sessio
     assert session is not None
     original_expires = session.expires_at
 
-    # Schummeln: ``last_seen_at`` weit in die Vergangenheit setzen,
-    # damit der Damper greift.
+    # Cheat: set ``last_seen_at`` far into the past, so the damper lets the
+    # refresh through.
     session.last_seen_at = auth._utcnow() - timedelta(hours=2)
     db_session.commit()
 

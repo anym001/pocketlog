@@ -1,5 +1,5 @@
-"""CSRF-Schutz: Header-Pflicht für non-GET, falscher Token blockt,
-Token-Rotation bei Login."""
+"""CSRF protection: header required for non-GET, a wrong token blocks, the
+token rotates on login."""
 
 from __future__ import annotations
 
@@ -49,14 +49,14 @@ def test_post_with_correct_csrf_succeeds(app, regular_user):
 
 
 def test_get_does_not_require_csrf(app, regular_user):
-    """GET ist idempotent — kein CSRF-Header erforderlich."""
+    """GET is idempotent, so no CSRF header is required."""
     client, _csrf = _logged_in(app, regular_user)
     res = client.get("/api/categories")
     assert res.status_code == 200
 
 
 def test_delete_requires_csrf(app, regular_user):
-    """Auch DELETE muss CSRF-Token mitbringen."""
+    """DELETE must carry the CSRF token too."""
     client, csrf = _logged_in(app, regular_user)
     cats = client.get("/api/categories").json()
     cat_id = cats[0]["id"]
@@ -69,9 +69,8 @@ def test_delete_requires_csrf(app, regular_user):
 
 
 def test_csrf_token_rotates_per_session(app, regular_user):
-    """Jeder Login erzeugt eine neue Session mit einem frischen
-    CSRF-Token. Eine zweite Anmeldung erzeugt einen anderen Token als
-    die erste."""
+    """Every login creates a new session with a fresh CSRF token. A second
+    sign-in gets a different token than the first."""
     a = TestClient(app)
     a_csrf = a.post(
         "/api/auth/login",
@@ -88,8 +87,8 @@ def test_csrf_token_rotates_per_session(app, regular_user):
 
 
 def test_csrf_cookie_value_matches_returned_token(app, regular_user):
-    """``pocketlog_csrf``-Cookie und der ``csrf_token`` aus der
-    Login-Response sind identisch — Frontend kann den Token aus dem
-    Cookie auch ohne Reload weiterverwenden."""
+    """The ``pocketlog_csrf`` cookie and the ``csrf_token`` in the login
+    response are identical, so the frontend can keep using the token from the
+    cookie without a reload."""
     client, csrf = _logged_in(app, regular_user)
     assert client.cookies.get("pocketlog_csrf") == csrf

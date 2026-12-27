@@ -93,11 +93,10 @@ def set_session_cookies(
     request: Request,
     expires_at: datetime | None = None,
 ) -> None:
-    """Setzt das Session- und das CSRF-Cookie. Beide haben dieselbe
-    Lebensdauer; das CSRF-Cookie ist NICHT HttpOnly, damit der
-    Frontend-JS-Code es lesen und im ``X-CSRF-Token``-Header
-    zurückschicken kann (Double-Submit-Pattern). ``expires_at`` (the
-    session's) caps the Max-Age so neither cookie outlives the session."""
+    """Set the session and the CSRF cookie. Both share the same lifetime; the
+    CSRF cookie is NOT HttpOnly, so the frontend JS can read it and send it
+    back in the ``X-CSRF-Token`` header (double-submit pattern). ``expires_at``
+    (the session's) caps the Max-Age so neither cookie outlives the session."""
     max_age = auth.cookie_max_age_seconds(remember_me, expires_at)
     secure = _cookie_secure(request)
     response.set_cookie(
@@ -169,8 +168,8 @@ def _refresh_cookie_if_needed(
 
 
 def _unauthorized(response: Response, request: Request | None = None) -> HTTPException:
-    """401 + leere Cookies. Verhindert, dass der Browser denselben
-    kaputten Cookie immer wieder mitschickt."""
+    """401 + cleared cookies. Keeps the browser from sending the same broken
+    cookie over and over."""
     clear_session_cookies(response, request)
     return HTTPException(status_code=401, detail="unauthorized")
 
@@ -188,14 +187,13 @@ def get_current_user(
         raise _unauthorized(response, request)
     user = db.get(models.User, session.user_id)
     if user is None or not user.is_active:
-        # User wurde gelöscht oder deaktiviert: Session ungültig.
+        # User deleted or deactivated: the session is invalid.
         auth.revoke_session(db, session)
         raise _unauthorized(response, request)
 
-    # CSRF-Check für alle non-safe Methoden. GET/HEAD/OPTIONS sind
-    # idempotent und brauchen den Header nicht — wir wollen sonst auch
-    # einfache Browser-Navigation aus dem PWA-Shell heraus nicht
-    # blockieren.
+    # CSRF check for all non-safe methods. GET/HEAD/OPTIONS are idempotent and
+    # don't need the header; requiring it would also block plain browser
+    # navigation from the PWA shell.
     if request.method not in ("GET", "HEAD", "OPTIONS"):
         sent = request.headers.get(CSRF_HEADER_NAME, "")
         if not sent or not auth.constant_time_eq(sent, session.csrf_token):
@@ -203,9 +201,9 @@ def get_current_user(
 
     refreshed = auth.refresh_session_if_needed(db, session)
     _refresh_cookie_if_needed(response, session, refreshed, request)
-    # Stash on the request so request-scoped helpers (z. B. der
-    # Self-Schutz für DELETE /api/admin/users/{id}) auf die Session-ID
-    # kommen ohne sie nochmal aus dem Cookie zu hashen.
+    # Stash on the request so request-scoped helpers (e.g. the self-protection
+    # for DELETE /api/admin/users/{id}) get the session id without hashing it
+    # from the cookie again.
     request.state.session_id = session.id
     return user
 
@@ -213,10 +211,10 @@ def get_current_user(
 def require_active_password(
     user: Annotated[models.User, Depends(get_current_user)],
 ) -> models.User:
-    """Sperrt alle App-Endpoints, solange ``force_change_password`` an
-    ist. Aufrufer (Frontend) MUSS erst ``POST /api/auth/change-password``
-    aufrufen. ``/api/auth/me``, ``/api/auth/logout`` und
-    ``/api/auth/change-password`` umgehen diesen Block."""
+    """Block all app endpoints while ``force_change_password`` is set. The
+    caller (frontend) MUST call ``POST /api/auth/change-password`` first.
+    ``/api/auth/me``, ``/api/auth/logout`` and ``/api/auth/change-password``
+    bypass this block."""
     if user.force_change_password:
         raise HTTPException(status_code=403, detail="password_change_required")
     return user

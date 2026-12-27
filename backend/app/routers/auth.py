@@ -28,15 +28,15 @@ router = APIRouter()
 
 
 def _needs_setup(db: Session) -> tuple[bool, str | None]:
-    """Setup-Modus aktiv? Falls ja, optional Username-Vorschlag.
+    """Is setup mode active? If so, with an optional username suggestion.
 
-    Drei Fälle:
-    1. Gar kein User in der DB → leerer Vorschlag, der Operator gibt
-       Username und Passwort frei ein.
-    2. Genau ein Admin existiert, hat aber noch keinen ``password_hash``
-       → das ist der via Migration promovierte Bestand-Admin. Vorschlag
-       enthält seinen Username, das Frontend macht das Feld read-only.
-    3. Sonst (mindestens ein Admin mit Passwort) → kein Setup mehr.
+    Three cases:
+    1. No user in the database → no suggestion; the operator chooses username
+       and password.
+    2. Exactly one admin exists but has no ``password_hash`` yet → the existing
+       admin promoted by the migration. The suggestion carries the username and
+       the frontend makes the field read-only.
+    3. Otherwise (at least one admin with a password) → no setup anymore.
     """
     if crud.count_users(db) == 0:
         return True, None
@@ -76,28 +76,27 @@ def setup_admin(
 
     needs, suggested = _needs_setup(db)
     if not needs:
-        # Setup ist bereits abgeschlossen — kein Admin-Override-Pfad
-        # offen lassen.
+        # Setup is already done: leave no admin override path open.
         rate_limit.record_failure(throttle_ip)
         raise errors.conflict("setup_already_done")
 
     if suggested is not None:
-        # Bestand-Admin: Username ist DB-seitig vorgegeben, wir
-        # akzeptieren nur das Passwort.
+        # Existing admin: the username comes from the database, only the
+        # password is accepted.
         user = crud.get_user_by_username(db, suggested)
         if user is None or not user.is_admin or user.password_hash is not None:
-            # Race: zwischen status-check und setup hat sich der State
-            # geändert. Sauber abbrechen.
+            # Race: the state changed between the status check and the setup.
+            # Abort cleanly.
             rate_limit.record_failure(throttle_ip)
             raise errors.conflict("setup_already_done")
         crud.set_user_password(db, user, payload.password, force_change=False)
-        # Locale aus dem Setup-Screen auch für den migrierten Admin
-        # übernehmen — seine Kategorien sind ggf. schon (deutsch) geseedet,
-        # aber die UI-Locale soll der Wahl folgen.
+        # Apply the locale from the setup screen to the migrated admin too: the
+        # categories may already be seeded (in German), but the UI locale
+        # should follow the choice.
         crud.update_settings(db, user.id, schemas.SettingsUpdate(locale=payload.locale))
         mode = "migrated"
     else:
-        # Fresh install: neuer Admin-User mit dem gewählten Username.
+        # Fresh install: new admin user with the chosen username.
         try:
             user = crud.create_user(
                 db,
@@ -108,9 +107,8 @@ def setup_admin(
                 locale=payload.locale,
             )
         except IntegrityError:
-            # Race mit einem parallelen Setup-Versuch — Username
-            # existiert schon. Aus Sicht des zweiten Setup-Versuchs ist
-            # die DB jetzt initialisiert.
+            # Race with a parallel setup attempt: the username already exists.
+            # For the second attempt the database is now initialised.
             rate_limit.record_failure(throttle_ip)
             raise errors.conflict("setup_already_done")
         mode = "fresh"
@@ -123,7 +121,7 @@ def setup_admin(
         mode,
     )
 
-    # Direkt einloggen, damit die App nicht in den Login-Flow zurückfällt.
+    # Sign in right away, so the app doesn't fall back to the login flow.
     user_agent = request.headers.get("user-agent")
     session, plain = auth.create_session(
         db, user, remember_me=False, user_agent=user_agent
@@ -159,8 +157,8 @@ def login(payload: schemas.LoginRequest, request: Request, response: Response, d
     user = crud.get_user_by_username(db, username) if username else None
 
     if user is None or not user.is_active or user.password_hash is None:
-        # Konstante-Zeit-Verify gegen Dummy-Hash, damit
-        # Username-Enumeration via Timing nicht funktioniert.
+        # Constant-time verify against a dummy hash, so username enumeration
+        # via timing doesn't work.
         auth.verify_password_dummy()
         rate_limit.record_failure(throttle_ip)
         # reason is logged server-side only — never returned to the client, so
@@ -174,9 +172,8 @@ def login(payload: schemas.LoginRequest, request: Request, response: Response, d
 
     locked = auth.current_lockout_seconds(user)
     if locked is not None:
-        # Während eines aktiven Lockouts wird gar nicht erst verifiziert.
-        # Zählt auch aufs IP-Budget: Dauerfeuer gegen einen gesperrten
-        # Account ist das Lockout-DoS-Muster.
+        # No verification at all during an active lockout. Counts against the
+        # IP budget too: hammering a locked account is the lockout-DoS pattern.
         rate_limit.record_failure(throttle_ip)
         audit.warning(
             "auth.login.during_lockout user=%s id=%s ip=%s seconds=%s",
@@ -257,8 +254,8 @@ def login(payload: schemas.LoginRequest, request: Request, response: Response, d
 
 
 def _lockout_response(response: Response, seconds: int) -> Response:
-    """429 + Retry-After. JSON-Body damit das Frontend einen
-    sprechenden Hinweis zeigen kann."""
+    """429 + Retry-After. The JSON body lets the frontend show a meaningful
+    message."""
     body = f'{{"detail":"too_many_attempts","retry_after":{seconds}}}'
     r = Response(
         content=body,
@@ -266,7 +263,7 @@ def _lockout_response(response: Response, seconds: int) -> Response:
         media_type="application/json",
         headers={"Retry-After": str(seconds)},
     )
-    # Auch hier saubere Cookies — falls noch ein altes Cookie hängt.
+    # Clean cookies here too, in case an old one is still around.
     clear_session_cookies(r)
     return r
 
@@ -277,18 +274,17 @@ def logout(request: Request, db: DB):
     if plain:
         session = auth.get_session_by_token(db, plain)
         if session is not None:
-            # CSRF-Check: Logout ist state-changing.
+            # CSRF check: logout changes state.
             sent = request.headers.get(CSRF_HEADER_NAME, "")
             if not sent or not auth.constant_time_eq(sent, session.csrf_token):
                 raise HTTPException(status_code=403, detail="csrf_mismatch")
             user_id = session.user_id
             auth.revoke_session(db, session)
             audit.info("auth.logout id=%s ip=%s", user_id, client_ip(request))
-    # Cookies auf der *zurückgegebenen* Response löschen: Header, die auf der
-    # injizierten Sub-Response gesetzt werden, gehen verloren, sobald ein
-    # Endpoint eine Response direkt zurückgibt (FastAPI merged sie nur beim
-    # serialisierten Pfad). Vorher blieb der tote Session-Cookie im Browser
-    # und wurde bei jedem Request weiter mitgeschickt.
+    # Clear the cookies on the *returned* response: headers set on the injected
+    # sub-response are lost as soon as an endpoint returns a Response directly
+    # (FastAPI only merges them on the serialised path). Before, the dead
+    # session cookie stayed in the browser and was sent with every request.
     resp = Response(status_code=204)
     clear_session_cookies(resp, request)
     return resp
@@ -301,14 +297,14 @@ def auth_me(request: Request, response: Response, db: DB, user: RawCurrentUser):
     # every app boot/reload, making it a reliable, traffic-proportional hook
     # without a separate cron/scheduler.
     auth.maybe_cleanup_expired_sessions(db)
-    # CSRF-Token kommt aus der Session-Row, die get_current_user bereits
-    # validiert hat. Wir holen sie noch einmal über die request.state-ID.
+    # The CSRF token comes from the session row that get_current_user already
+    # validated. Fetched once more via the id in request.state.
     session_id = getattr(request.state, "session_id", None)
     session = db.get(models.Session, session_id) if session_id else None
     csrf = session.csrf_token if session else ""
     # Recurring catch-up runs here so the count can be carried in the
     # response: the frontend uses it to show a one-time info banner
-    # ("N Buchungen automatisch ergänzt"). Wrapped in catch_up_safely
+    # ("N transactions added automatically"). Wrapped in catch_up_safely
     # so a broken rule can never block auth.
     materialized = 0
     if not user.force_change_password:
@@ -412,15 +408,14 @@ def change_password(
         if payload.current_password is None or not auth.verify_password(
             payload.current_password, user.password_hash
         ):
-            # Kein Lockout-Trigger — der User ist authentifiziert, das ist
-            # kein Login-Brute-Force. 400 reicht.
+            # No lockout here: the user is authenticated, so this is not a
+            # login brute force. A 400 is enough.
             raise HTTPException(status_code=400, detail="current_password_wrong")
         if payload.new_password == payload.current_password:
             raise HTTPException(status_code=400, detail="password_reused")
     crud.set_user_password(db, user, payload.new_password, force_change=False)
-    # Alle anderen Sessions des Users invalidieren — bei einer
-    # Passwort-Änderung kann der Auslöser eine Kompromittierung
-    # gewesen sein.
+    # Invalidate all other sessions of the user: a compromise may be the reason
+    # for a password change.
     current_session_id = getattr(request.state, "session_id", None)
     revoked = auth.revoke_all_user_sessions(db, user.id, except_id=current_session_id)
     audit.info(

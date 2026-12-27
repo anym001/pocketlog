@@ -1,4 +1,4 @@
-"""Logout-Endpoint: löscht Session, clear-t Cookies, CSRF-Pflicht."""
+"""Logout endpoint: deletes the session, clears the cookies, requires CSRF."""
 
 from __future__ import annotations
 
@@ -31,14 +31,14 @@ def test_logout_removes_session_and_clears_cookies(app, regular_user, db_session
     # injected sub-response (regression: the dead cookie used to linger).
     assert res.headers.get_list("set-cookie")
 
-    # Session-Row in der DB ist weg.
+    # The session row in the database is gone.
     db_session.expire_all()
     after = db_session.scalar(
         sa_select(models.Session).where(models.Session.user_id == regular_user.id)
     )
     assert after is None
 
-    # Follow-up gegen /me → 401.
+    # Follow-up against /me → 401.
     me = client.get("/api/auth/me")
     assert me.status_code == 401
 
@@ -57,8 +57,8 @@ def test_logout_without_csrf_is_rejected(app, regular_user):
 
 
 def test_logout_is_idempotent_without_session(app):
-    """Logout ohne Session liefert 204 — Frontend ruft logout in einem
-    Race-Fall (z. B. parallel auf zwei Tabs) doppelt auf."""
+    """Logout without a session returns 204: in a race (e.g. two tabs in
+    parallel) the frontend calls logout twice."""
     client = TestClient(app)
     res = client.post("/api/auth/logout")
     assert res.status_code == 204

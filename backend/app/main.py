@@ -132,20 +132,18 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response = await call_next(request)
         response.headers.setdefault("Content-Security-Policy", CSP_POLICY)
         path = request.url.path
-        # Auth-Endpoints: niemals cachen. Defense-in-depth gegen SW-Caches,
-        # Browser-HTTP-Cache, SWAG-Proxies oder zukünftige CDNs — eine
-        # stale Antwort hier kann den Frontend in eine View setzen, zu
-        # der die echte Session nicht passt.
+        # Auth endpoints: never cache. Defense in depth against service worker
+        # caches, the browser's HTTP cache, reverse proxies and CDNs: a stale
+        # answer here can put the frontend into a view that doesn't match the
+        # real session.
         if path.startswith("/api/auth/"):
             response.headers["Cache-Control"] = "no-store"
         elif path in _SHELL_NO_CACHE_PATHS:
-            # Shell-Files immer revalidieren. Vor allem /sw.js — iOS
-            # Safari hält den alten Worker sonst tagelang fest, und ein
-            # stale SW kann die /api/auth/me-Response cachen oder das
-            # Frontend an einen eingefrorenen DOM-State binden, obwohl
-            # die Session längst weg ist (genau das Symptom, das PR #80
-            # zwar im SW-Code, aber nicht in der HTTP-Cache-Schicht
-            # adressiert hat).
+            # Always revalidate shell files, /sw.js above all: iOS Safari
+            # otherwise keeps the old worker for days, and a stale worker can
+            # cache the /api/auth/me response or tie the frontend to a frozen
+            # DOM state although the session is long gone (the very symptom PR
+            # #80 fixed in the worker code but not in the HTTP cache layer).
             response.headers["Cache-Control"] = "no-cache, must-revalidate"
         elif path.startswith("/api/"):
             # Financial data, and a sliding refresh may put the session

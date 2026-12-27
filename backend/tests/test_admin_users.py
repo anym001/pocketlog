@@ -1,5 +1,5 @@
-"""Admin-Endpoints: User-Liste, anlegen, Passwort-Reset, deaktivieren,
-löschen — inklusive Self-/Admin-Schutz."""
+"""Admin endpoints: list users, create, password reset, deactivate, delete,
+including the protection of self and other admins."""
 
 from __future__ import annotations
 
@@ -60,10 +60,10 @@ def test_admin_create_user_rejects_duplicate(admin_client, regular_user):
 def test_admin_reset_password_forces_change_and_kills_sessions(
     app, admin_client, regular_user, db_session
 ):
-    """Reset durch Admin: Passwort neu, force_change=true, alle
-    Sessions des Ziel-Users werden gekillt."""
+    """Admin reset: new password, force_change=true, and all sessions of the
+    target user are killed."""
 
-    # Regular-User loggt sich ein, hat danach eine Session.
+    # The regular user signs in and has a session afterwards.
     user_client = TestClient(app)
     user_client.post(
         "/api/auth/login",
@@ -81,10 +81,10 @@ def test_admin_reset_password_forces_change_and_kills_sessions(
     db_session.refresh(regular_user)
     assert regular_user.force_change_password is True
 
-    # User-Session ist tot.
+    # The user's session is dead.
     assert user_client.get("/api/categories").status_code == 401
 
-    # Mit neuem Passwort kommt der User rein, aber landet im Force-PW-View.
+    # The new password works, but the user lands in the forced password change.
     fresh = TestClient(app)
     res = fresh.post(
         "/api/auth/login",
@@ -109,8 +109,8 @@ def test_admin_cannot_deactivate_self(admin_client, admin_user):
 
 
 def test_admin_cannot_reset_own_password(admin_client, admin_user):
-    """Würde den Admin sofort in den Force-Change-View dumpen UND alle
-    eigenen Sessions wegwerfen — UX-Falle. Self-Service-Pfad ist dafür da."""
+    """Would throw the admin straight into the forced password change AND drop
+    all their own sessions, a UX trap. The self-service path exists for that."""
     res = admin_client.post(
         f"/api/admin/users/{admin_user.id}/reset-password",
         json={"new_password": "Shiny-new-password-2026"},
@@ -120,8 +120,7 @@ def test_admin_cannot_reset_own_password(admin_client, admin_user):
 
 
 def test_admin_cannot_delete_other_admin(app, admin_client, db_session):
-    """Symmetrisch zu deactivate: ein zweiter Admin darf nicht per
-    DELETE entfernt werden."""
+    """Symmetric to deactivate: a second admin can't be removed via DELETE."""
     from app import crud
 
     other_admin = crud.create_user(
@@ -138,14 +137,13 @@ def test_admin_cannot_delete_other_admin(app, admin_client, db_session):
 
 
 def test_admin_cannot_deactivate_other_admin(app, admin_client, db_session):
-    """Der eine Admin kann keine anderen Admins deaktivieren — Schutz
-    gegen versehentliches Aussperren des einzigen Admin-Accounts. (Im
-    Plan: genau ein Admin, kein Role-Wechsel; dieser Test sichert die
-    Regel auch gegen direkt manipulierte DB-Stände ab.)"""
+    """An admin can't deactivate other admins: protects against accidentally
+    locking out the only admin account. (By design there is exactly one admin
+    and no role change; this test also covers a database edited by hand.)"""
     from app import crud
 
-    # Zweiter Admin manuell in die DB (außerhalb des API-Pfads, da das
-    # /api/admin/users-POST per Konvention immer non-admin anlegt).
+    # Insert a second admin directly into the database (outside the API path,
+    # because POST /api/admin/users always creates a non-admin).
     other_admin = crud.create_user(
         db_session,
         username=f"second-admin-{uuid.uuid4().hex[:8]}",
@@ -184,16 +182,16 @@ def test_admin_deactivate_then_activate_restores_login(app, admin_client, regula
 
 
 def test_admin_delete_user_cascades_data(admin_client, regular_user, db_session):
-    """Löschen des Users cascadet auf seine Kategorien/Buchungen/Sessions
-    (FK ON DELETE CASCADE) — die Row im users-table ist weg, und mindestens
-    eine Child-Row, die vorher existiert hat, ist es auch."""
+    """Deleting a user cascades to their categories, bookings and sessions (FK
+    ON DELETE CASCADE): the row in the users table is gone, and so is at least
+    one child row that existed before."""
     from sqlalchemy import select
 
     from app import auth, crud, models
 
     target_id = regular_user.id
-    # Eine Session und mindestens eine Kategorie liegen über
-    # ``create_user`` schon an. Wir zählen vor und nach.
+    # ``create_user`` already created a session and at least one category.
+    # Count before and after.
     auth.create_session(db_session, regular_user, remember_me=False, user_agent=None)
     db_session.commit()
 

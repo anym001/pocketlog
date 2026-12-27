@@ -86,6 +86,8 @@
     "savePassword": "Passwort speichern",
     "loggedInAs": "Angemeldet als {name}",
     "badCredentials": "Benutzername oder Passwort stimmt nicht.",
+    "tooManyAttempts": "Zu viele Versuche. Warte {n} Sekunden und versuche es erneut.",
+    "tooManyAttemptsOne": "Zu viele Versuche. Warte 1 Sekunde und versuche es erneut.",
     "offline": "Keine Internetverbindung. Anmeldung nicht möglich.",
     "passwordsMismatch": "Die Passwörter stimmen nicht überein.",
     "setupFailed": "Einrichtung fehlgeschlagen. Eingaben prüfen und erneut versuchen.",

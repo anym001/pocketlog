@@ -1,4 +1,4 @@
-"""Setup-Modus: bootstrap des ersten Admins via Setup-View."""
+"""Setup mode: bootstrapping the first admin via the setup view."""
 
 from __future__ import annotations
 
@@ -12,9 +12,8 @@ def _fresh_client(app):
 
 
 def test_setup_status_reports_done_when_admin_exists(client):
-    """Eine Suite mit ``regular_user``/``admin_user``-Fixtures hat
-    immer einen Admin in der DB. Der Status muss ``needs_setup=False``
-    melden."""
+    """A suite with the ``regular_user``/``admin_user`` fixtures always has an
+    admin in the database. The status must report ``needs_setup=False``."""
     res = client.get("/api/auth/setup-status")
     assert res.status_code == 200
     body = res.json()
@@ -23,10 +22,9 @@ def test_setup_status_reports_done_when_admin_exists(client):
 
 
 def test_setup_is_blocked_after_admin_exists(app, admin_user):
-    """Doppel-Setup-Versuch: sobald ein Admin angelegt ist, antwortet
-    das Backend mit 409 (auch wenn der Aufrufer nicht eingeloggt ist).
-    Ohne diese Sperre könnte ein zweiter Setup-Aufruf einen Fremd-Admin
-    überschreiben."""
+    """Double setup attempt: once an admin exists the backend answers 409 (even
+    if the caller isn't signed in). Without this guard a second setup call
+    could overwrite someone else's admin."""
     fresh = _fresh_client(app)
     res = fresh.post(
         "/api/auth/setup",
@@ -37,9 +35,9 @@ def test_setup_is_blocked_after_admin_exists(app, admin_user):
 
 
 def test_setup_password_min_length(app, db_session):
-    """Auch im Setup gilt die 12-Zeichen-Mindestlänge."""
-    # Setup-Modus simulieren: bestehende User entfernen, damit
-    # needs_setup wieder true wird. Frischer Run gegen leere DB.
+    """The 12-character minimum applies to setup too."""
+    # Simulate setup mode: remove existing users, so needs_setup becomes true
+    # again. A fresh run against an empty database.
     from app import models
 
     db_session.query(models.User).delete()
@@ -54,8 +52,8 @@ def test_setup_password_min_length(app, db_session):
 
 
 def test_setup_fresh_install_creates_admin_and_logs_in(app, db_session):
-    """Komplettpfad: leere DB → Setup-Status → POST /setup → eingeloggt
-    als Admin."""
+    """Full path: empty database → setup status → POST /setup → signed in as
+    admin."""
     from app import crud, models
 
     db_session.query(models.User).delete()
@@ -72,11 +70,11 @@ def test_setup_fresh_install_creates_admin_and_logs_in(app, db_session):
         json={"username": username, "password": "Valid-password-1234"},
     )
     assert res.status_code == 200
-    # Session-Cookie ist gesetzt.
+    # The session cookie is set.
     assert "pocketlog_session" in fresh.cookies
     assert "pocketlog_csrf" in fresh.cookies
 
-    # me sieht den frischen Admin.
+    # me sees the new admin.
     me = fresh.get("/api/auth/me")
     assert me.status_code == 200
     body = me.json()
@@ -84,8 +82,8 @@ def test_setup_fresh_install_creates_admin_and_logs_in(app, db_session):
     assert body["is_admin"] is True
     assert body["force_change_password"] is False
 
-    # Default-Kategorien sind geseedet (Setup-Pfad triggert
-    # _seed_default_categories über crud.create_user).
+    # The default categories are seeded (setup triggers
+    # _seed_default_categories via crud.create_user).
     user = crud.get_user_by_username(db_session, username)
     assert user is not None
     cats = crud.list_categories(db_session, user.id)
@@ -93,17 +91,16 @@ def test_setup_fresh_install_creates_admin_and_logs_in(app, db_session):
 
 
 def test_setup_for_pending_admin_assigns_password(app, db_session):
-    """Migrationspfad: Bestandsuser ohne Passwort wurde zum Admin
-    promoviert und muss im Setup nur sein Passwort vergeben. Der
-    Username ist DB-seitig fix — wir akzeptieren, was der Server
-    vorschlägt."""
+    """Migration path: an existing user without a password was promoted to
+    admin and only has to set a password in setup. The username is fixed by the
+    database: whatever the server suggests is accepted."""
     from app import auth, models
 
     db_session.query(models.User).delete()
     db_session.commit()
 
-    # Migrierter User: kein Passwort-Hash, force_change_password=true,
-    # admin promoviert.
+    # Migrated user: no password hash, force_change_password=true, promoted to
+    # admin.
     user = models.User(
         username="legacy-user",
         password_hash=None,
@@ -119,7 +116,7 @@ def test_setup_for_pending_admin_assigns_password(app, db_session):
     assert status["needs_setup"] is True
     assert status["suggested_username"] == "legacy-user"
 
-    # Wir schicken den vorgeschlagenen Username samt Passwort.
+    # Send the suggested username along with the password.
     res = fresh.post(
         "/api/auth/setup",
         json={

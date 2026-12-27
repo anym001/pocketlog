@@ -116,3 +116,32 @@ test('force-change on first login, password policy, and session invalidation', a
   await userCtx.close();
   await otherCtx.close();
 });
+
+// The lockout itself is covered by pytest; the answer is stubbed here so the
+// shared instance's per-IP throttle stays untouched.
+for (const [locale, one, many] of [
+  ['de-DE', 'Warte 1 Sekunde und', 'Warte 30 Sekunden und'],
+  ['en-GB', 'Wait 1 second and', 'Wait 30 seconds and'],
+]) {
+  test(`a blocked login says how long to wait (${locale})`, async ({ browser }) => {
+    const context = await browser.newContext({ locale, serviceWorkers: 'block' });
+    const page = await context.newPage();
+    let seconds = 1;
+    await page.route('**/api/auth/login', (route) =>
+      route.fulfill({
+        status: 429,
+        json: { detail: 'too_many_attempts', retry_after: seconds },
+      }),
+    );
+    await page.goto('/');
+    await expect(page.locator('#loginView')).toBeVisible();
+    await page.fill('#loginUsername', 'someone');
+    await page.fill('#loginPassword', 'wrong');
+    await page.click('#loginSubmit');
+    await expect(page.locator('#loginError')).toContainText(one);
+    seconds = 30;
+    await page.click('#loginSubmit');
+    await expect(page.locator('#loginError')).toContainText(many);
+    await context.close();
+  });
+}
