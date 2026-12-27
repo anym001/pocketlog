@@ -171,27 +171,27 @@
         /* Type scale — DESIGN_CONVENTIONS.md §Typografie.
        Change a value here once and the whole app follows. */
         --fs-display: 2.25rem; /* 36px – Saldo / Hero */
-        --fs-title: 1.5rem; /* 24px – Modal-/Screen-Titel */
-        --fs-title-sm: 1.25rem; /* 20px – kompakter Titel (Panel-Header, Confirm) */
-        --fs-headline: 1.125rem; /* 18px – Card-Überschrift */
-        --fs-body: 1rem; /* 16px – Fließtext, Form-Inputs */
-        --fs-callout: 0.9375rem; /* 15px – Buttons, sekundäre Labels */
-        --fs-footnote: 0.875rem; /* 14px – sekundärer Body */
-        --fs-caption: 0.8125rem; /* 13px – Meta, Hinweise */
-        --fs-micro: 0.75rem; /* 12px – kleinste Marker, Tag-Pills */
+        --fs-title: 1.5rem; /* 24px – modal / screen title */
+        --fs-title-sm: 1.25rem; /* 20px – compact title (panel header, confirm) */
+        --fs-headline: 1.125rem; /* 18px – card heading */
+        --fs-body: 1rem; /* 16px – body text, form inputs */
+        --fs-callout: 0.9375rem; /* 15px – buttons, secondary labels */
+        --fs-footnote: 0.875rem; /* 14px – secondary body */
+        --fs-caption: 0.8125rem; /* 13px – meta, hints */
+        --fs-micro: 0.75rem; /* 12px – smallest markers, tag pills */
 
-        /* Icon-Skala für Emoji-/Picto-Glyphen außerhalb der Chrome-Buttons —
-       Listen-Reihen, FAB-Inhalt, Empty-State-Hero. */
-        --fs-icon-sm: 1.0625rem; /* 17px – Listen-Glyph (cat-icon) */
-        --fs-icon-md: 1.375rem; /* 22px – Section-Glyph (cat-view-icon, fab.search-exit) */
-        --fs-icon-lg: 1.625rem; /* 26px – FAB-Plus */
-        --fs-icon-xl: 3.25rem; /* 52px – Empty-State-Hero */
+        /* Icon scale for emoji / picto glyphs outside the chrome buttons —
+       list rows, FAB content, empty-state hero. */
+        --fs-icon-sm: 1.0625rem; /* 17px – list glyph (cat-icon) */
+        --fs-icon-md: 1.375rem; /* 22px – section glyph (cat-view-icon, fab.search-exit) */
+        --fs-icon-lg: 1.625rem; /* 26px – FAB plus */
+        --fs-icon-xl: 3.25rem; /* 52px – empty-state hero */
 
         /* Button tokens — chrome icons share a single source of truth.
        FAB and chrome buttons can be re-sized centrally here. */
-        --btn-chrome-size: 44px; /* Hamburger / Modal-Back / Drawer-Close */
-        --btn-fab-size: 50px; /* FAB + Search-Bar Höhe */
-        --btn-icon-size: 1.25rem; /* Glyph in Chrome-Buttons (‹ ✕ ⌕ …) */
+        --btn-chrome-size: 44px; /* hamburger / modal back / drawer close */
+        --btn-fab-size: 50px; /* FAB + search bar height */
+        --btn-icon-size: 1.25rem; /* glyph in chrome buttons (‹ ✕ ⌕ …) */
 
         /* Element-specific sizes that are visual constants outside the
        spacing scale. Each one is a single design decision. */
@@ -215,17 +215,17 @@
 
         /* Layering — semantic z-index tiers. Intra-component stacks
        (cards, transactions) keep literal 1/2. */
-        --z-toolbar: 100; /* Header */
-        --z-floating: 200; /* Bottom-Bar (Search + FAB) */
-        --z-drawer-backdrop: 400; /* Drawer-Overlay (Dimmer) */
-        --z-drawer: 401; /* Drawer-Panel über seinem Backdrop */
-        --z-modal: 500; /* Modal-Overlay + Inhalt */
-        --z-picker: 600; /* Tag-Picker (über anderen Modals) */
-        --z-toast: 800; /* Toasts / System-Meldungen */
+        --z-toolbar: 100; /* header */
+        --z-floating: 200; /* bottom bar (search + FAB) */
+        --z-drawer-backdrop: 400; /* drawer overlay (dimmer) */
+        --z-drawer: 401; /* drawer panel above its backdrop */
+        --z-modal: 500; /* modal overlay + content */
+        --z-picker: 600; /* tag picker (above other modals) */
+        --z-toast: 800; /* toasts / system messages */
 
         /* Motion durations — common timings only. Odd values (0.22, 0.28,
-       0.35, 0.45 …) bleiben literal, weil sie zu spezifischen
-       Animationen gehören. */
+       0.35, 0.45 …) stay literal because they belong to
+       specific animations. */
         --dur-fast: 0.15s;
         --dur-base: 0.2s;
         --dur-medium: 0.25s;
@@ -233,7 +233,7 @@
         --dur-progress: 0.7s; /* .cat-bar width fill */
         --dur-pulse: 1.2s; /* .sync-dot syncing animation */
 
-        /* Focus ring — gleiches Aussehen für alle fokussierten Inputs/Buttons. */
+        /* Focus ring — same look for all focused inputs / buttons. */
         /* A canvas-coloured gap, then a solid accent ring: ≥ 3:1 against
            the gap on any surface (WCAG 1.4.11 / 2.4.11). The old 15 %
            tint ring was ~1.1:1 — practically invisible. */
@@ -242,15 +242,14 @@
            and category rows) draw the ring inside, or the card cuts it off. */
         --focus-ring-inset: inset 0 0 0 2px var(--accent);
 
-        /* Border shortcuts — 0.5px Hairlines sind Standard, 1px nur für
-       destruktive Akzent-Outlines. Farbe weiter über --hairline*. */
+        /* Border shortcuts — 0.5px hairlines are the default, 1px only for
+       destructive accent outlines. Colour still comes from --hairline*. */
         --border-hairline: 0.5px solid var(--hairline-soft);
         --border-hairline-strong: 0.5px solid var(--hairline);
 
-        /* Spacing scale — Zahl im Namen = px-Wert. 4-px-Raster plus 10 / 14
-       als gängige iOS-Zwischenstufen und 2 / 56 für Sonderfälle
-       (Badge-Versatz, .empty-state Padding). Halbschritte wurden
-       in Phase 3 auf das Raster zusammengezogen. */
+        /* Spacing scale — the number in the name is the px value. 4 px grid
+       plus 10 / 14 as common iOS in-between steps and 2 / 56 for special
+       cases (badge offset, .empty-state padding). */
         --space-2: 2px;
         --space-4: 4px;
         --space-8: 8px;
@@ -356,14 +355,14 @@
       html {
         background: var(--bg-grouped);
         color-scheme: light dark;
-        /* Horizontal-Clip absichtlich hier, nicht auf body: sonst wird body
-           zum Scroll-Container und `position: sticky` auf .header pinnt an
-           den (mitscrollenden) Body-Anfang statt an den Viewport-Anfang. */
+        /* Horizontal clip here on purpose, not on body: otherwise body becomes
+           the scroll container and `position: sticky` on .header pins to the
+           top of the (scrolling) body instead of the viewport. */
         overflow-x: hidden;
-        /* Rubber-Band-Overscroll am Root unterdrücken — iOS würde sonst beim
-           Swipe-Down am Listen-Anfang den gesamten Compositor-Layer mit nach
-           unten ziehen, inklusive des Sticky-Headers. Safari ≥ 16 respektiert
-           overscroll-behavior auf der Root, was PocketLog ohnehin voraussetzt. */
+        /* Suppress rubber-band overscroll on the root — on a swipe down at the
+           top of the list iOS would otherwise drag the whole compositor layer
+           along, sticky header included. Safari ≥ 16, which PocketLog requires
+           anyway, respects overscroll-behavior on the root. */
         overscroll-behavior-y: none;
       }
 
@@ -1698,8 +1697,8 @@
         display: none;
       }
 
-      /* SVG-Glyph aus dem Sprite — Größe folgt font-size des umgebenden
-         Buttons (1em), Farbe via currentColor. */
+      /* SVG glyph from the sprite — size follows the font-size of the
+         surrounding button (1em), colour via currentColor. */
       .ui-icon {
         width: 1em;
         height: 1em;
@@ -3144,7 +3143,7 @@
         margin-bottom: var(--space-12);
       }
 
-      /* Sub-message used for "Noch keine …" hints inside drawer sections
+      /* Sub-message used for "None yet" hints inside drawer sections
          and breakdown lists. */
       .empty-state-hint {
         font-size: var(--fs-caption);
@@ -3417,19 +3416,19 @@
         display: none;
       }
 
-      /* Trend-Analyse: globaler Range-Picker komplett ausgeblendet —
-         Trend rendert einen eigenen Jahres-Picker inline im Report-Body. */
+      /* Trend report: the global range picker is hidden entirely —
+         Trend renders its own year picker inline in the report body. */
       body[data-report='trend'] #rangeKindTabs,
       body[data-report='trend'] #rangeStepper,
       body[data-report='trend'] #rangeCustom {
         display: none;
       }
 
-      /* Trend-eigener Jahres-Picker: volle Breite wie die Sections darunter.
-         <select> übernimmt das Styling der .range-custom-field-Inputs und
-         öffnet auf iOS den nativen Wheel-Picker (auf Desktop ein Dropdown).
-         font-size bewusst 16px — alles darunter triggert iOS-Auto-Zoom beim
-         Fokus auf <select>. */
+      /* Trend's own year picker: full width like the sections below it.
+         The <select> takes on the .range-custom-field input styling and
+         opens the native wheel picker on iOS (a dropdown on desktop).
+         font-size is 16px on purpose — anything smaller triggers the iOS
+         auto-zoom when the <select> gets focus. */
       .trend-year-picker {
         width: 100%;
         margin-bottom: var(--space-14);

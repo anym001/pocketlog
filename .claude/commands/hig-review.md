@@ -1,124 +1,124 @@
 # HIG & Design Review
 
-Führe eine vollständige Design-Prüfung der übergebenen Datei oder des genannten UI-Bereichs durch. Falls keine Datei genannt wird, prüfe `frontend/index.html`.
+Run a complete design review of the given file or the named UI area. If no file is named, review `frontend/index.html`.
 
-## Aufgabe
+## Task
 
-Lies die relevanten Bereiche von `frontend/index.html` (und ggf. `frontend/sw.js`, `frontend/db.js`) sowie `DESIGN_CONVENTIONS.md` und `CLAUDE.md`. Prüfe dann systematisch jeden der folgenden Punkte. Melde **jeden Fund** mit:
+Read the relevant parts of `frontend/index.html` (and `frontend/sw.js`, `frontend/db.js` if needed) as well as `DESIGN_CONVENTIONS.md` and `CLAUDE.md`. Then check each of the following points systematically. Report **every finding** with:
 
-- **Fundort:** Zeile oder CSS-Klasse / JS-Funktion
-- **Problem:** Was gegen die Regel verstößt
-- **Fix:** Konkrete Korrektur (Code-Snippet wenn sinnvoll)
+- **Location:** line or CSS class / JS function
+- **Problem:** what breaks the rule
+- **Fix:** concrete correction (code snippet where useful)
 
-Gruppiere Funde nach Kategorie. Schreibe am Ende eine kurze Zusammenfassung: wie viele Funde pro Kategorie, was kritisch ist und was optional/nice-to-have.
+Group the findings by category. End with a short summary: how many findings per category, what is critical and what is optional/nice to have.
 
-## Ergebnis-Datei
+## Result file
 
-Schreibe den Bericht **immer** in eine neue Datei `docs/DESIGN_REVIEW_<YYYY-MM-DD>.md` (Datum von heute). Format-Vorlage: das archivierte `docs/DESIGN_REVIEW_2026-05-15.md`.
+**Always** write the report to a new file `docs/DESIGN_REVIEW_<YYYY-MM-DD>.md` (date of today). For the format, follow `docs/FEATURE_REVIEW_neue-buchung-tags_2026-08-23.md`.
 
-Pflicht-Struktur der Datei:
+Required structure of the file:
 
-- Header mit Datum, Bezug (geprüfte Dateien + Zeilenzahl), Grundlage (`DESIGN_CONVENTIONS.md`, Apple HIG, WCAG 2.2, `CLAUDE.md`)
-- Hinweis-Satz: „Checkboxen zum Abhaken beim Bearbeiten. Reihenfolge folgt Priorität (Kritisch → Polish)."
-- Funde nach Priorität sortiert (Kritisch → Hoch → Mittel → Niedrig), durchnummeriert
-- Jeder Punkt mit `### [ ] N. Titel`, Fundort, kurzer Problembeschreibung und konkretem Fix-Snippet
-- Zusammenfassungstabelle am Ende mit Anzahl pro Priorität + empfohlene Reihenfolge der Bearbeitung
-- Akzeptanzkriterium pro Punkt nennen (Code geändert + Browser-Test Light/Dark/Tab-Nav)
+- Header with date, scope (reviewed files + line counts), basis (`DESIGN_CONVENTIONS.md`, Apple HIG, WCAG 2.2, `CLAUDE.md`)
+- Note: "Checkboxes to tick off while working through this. Order follows priority (critical → polish)."
+- Findings sorted by priority (critical → high → medium → low), numbered
+- Each item with `### [ ] N. Title`, location, short problem description and a concrete fix snippet
+- Summary table at the end with the count per priority + recommended order of work
+- Acceptance criterion per item (code changed + browser test light/dark/tab navigation)
 
-Datei selbst legt nur die Funde an — keine eigenmächtigen Fixes im Code. Anschließend committen und auf die Branch pushen (siehe Branch-Vorgaben aus dem Session-Kontext); der User hakt die Punkte beim Abarbeiten ab.
+The file only records the findings — no fixes in the code on your own initiative. Then commit and push to the branch (see the branch rules in the session context); the user ticks off the items while working through them.
 
 ---
 
-## 1 · Design Tokens
+## 1 · Design tokens
 
-- [ ] Keine Hex-/RGBA-Literale als `color`, `background`, `border-color` – ausschließlich `var(--…)` aus `:root`
-- [ ] Alle Margins/Paddings aus der `--space-*`-Skala (2, 4, 8, 10, 12, 14, 16, 20, 24, 56) – keine freien `px`-Werte
-- [ ] Schriftgrößen nur über `var(--fs-*)` – keine festen `rem`/`px` inline
-- [ ] Radien via `var(--r-*)`, Schatten via `var(--shadow-*)`, Z-Layer via `var(--z-*)`, Animationsdauern via `var(--dur-*)`
-- [ ] `color-mix(in oklab, var(--accent) X%, transparent)` statt `rgba(…)` für Akzent-Transparenzen
+- [ ] No hex/RGBA literals as `color`, `background`, `border-color` – only `var(--…)` from `:root`
+- [ ] All margins/paddings from the `--space-*` scale (2, 4, 8, 10, 12, 14, 16, 20, 24, 56) – no free `px` values
+- [ ] Font sizes only via `var(--fs-*)` – no fixed `rem`/`px` inline
+- [ ] Radii via `var(--r-*)`, shadows via `var(--shadow-*)`, z layers via `var(--z-*)`, animation durations via `var(--dur-*)`
+- [ ] `color-mix(in oklab, var(--accent) X%, transparent)` instead of `rgba(…)` for accent transparency
 
-## 2 · Light/Dark Mode
+## 2 · Light/dark mode
 
-- [ ] Kein hardcodiertes Schwarz/Weiß – immer `var(--bg-canvas)` / `var(--text)`
-- [ ] Neue Farben haben einen Eintrag in beiden `:root`-Blöcken (`prefers-color-scheme: dark`)
-- [ ] Material-Fallback für `prefers-reduced-transparency: reduce` vorhanden (opake Fläche statt Blur)
+- [ ] No hardcoded black/white – always `var(--bg-canvas)` / `var(--text)`
+- [ ] New colours have an entry in both `:root` blocks (`prefers-color-scheme: dark`)
+- [ ] Material fallback for `prefers-reduced-transparency: reduce` present (opaque surface instead of blur)
 
-## 3 · Typografie
+## 3 · Typography
 
-- [ ] Ausschließlich **DM Serif Display** + **DM Sans** – kein Inter, Roboto, Arial, System-Stack
-- [ ] Kein `text-transform: uppercase` in Labels
-- [ ] Beträge in Spalten über `var(--font-amount)` / `var(--font-table)` – `tabular-nums` wirkt bei den Schriften nicht
-- [ ] Kein `px` für Schriftgrößen – `rem` oder `var(--fs-*)` verwenden
-- [ ] `line-height: 1.25` für DM Serif Display, `1.4` für DM Sans Body
+- [ ] Only **DM Serif Display** + **DM Sans** – no Inter, Roboto, Arial, system stack
+- [ ] No `text-transform: uppercase` in labels
+- [ ] `font-variant-numeric: tabular-nums` on amount columns/cells
+- [ ] No `px` for font sizes – use `rem` or `var(--fs-*)`
+- [ ] `line-height: 1.25` for DM Serif Display, `1.4` for DM Sans body
 
-## 4 · Touch-Targets & Layout
+## 4 · Touch targets & layout
 
-- [ ] Alle interaktiven Elemente mindestens `44 × 44 px` – per `padding` vergrößert, nicht per festen Dimensionen
-- [ ] `max-width: 430px`, zentriert, horizontale Innenränder `16px`
-- [ ] Fixed-Bottom-Elemente: `padding-bottom: max(16px, env(safe-area-inset-bottom))`
-- [ ] Top-Bar: `height: 56px` + `padding-top: env(safe-area-inset-top)`
-- [ ] Kein horizontales Scrollen (außer bewusst bei Chart/Tag-Reihe)
-- [ ] Lesebreite für Fließtext ≤ `60ch`
+- [ ] All interactive elements at least `44 × 44 px` – enlarged via `padding`, not via fixed dimensions
+- [ ] `max-width: 430px`, centred, horizontal inner margins `16px`
+- [ ] Fixed bottom elements: `padding-bottom: max(16px, env(safe-area-inset-bottom))`
+- [ ] Top bar: `height: 56px` + `padding-top: env(safe-area-inset-top)`
+- [ ] No horizontal scrolling (except on purpose in charts/tag rows)
+- [ ] Reading width for running text ≤ `60ch`
 
-## 5 · Liquid Glass & Materialien
+## 5 · Liquid Glass & materials
 
-- [ ] Glas nur auf Header, Bottom-Bar, Toast und Scrims – Modals, Drawer und Cards sind deckend, ohne Schatten/Verläufe auf Cards und Buttons
-- [ ] CSS-Rezept korrekt: `backdrop-filter: blur(20px) saturate(140%)`, Border `color-mix(in oklab, var(--text) 8%, transparent)`, Radius `22px`
-- [ ] Max. 3 Layer: Canvas → Card → Material-Overlay – keine gestapelten Blur-Effekte
-- [ ] `@supports not (backdrop-filter: blur(1px))` Fallback vorhanden
-- [ ] `prefers-reduced-transparency: reduce` → opake Fläche
-- [ ] Performance: `backdrop-filter` nicht auf scrollenden Listen
+- [ ] Liquid Glass only on: bottom bar, modal header, floating elements – not on cards in the list
+- [ ] CSS recipe correct: `backdrop-filter: blur(20px) saturate(140%)`, border `color-mix(in oklab, var(--text) 8%, transparent)`, radius `22px`
+- [ ] At most 3 layers: canvas → card → material overlay – no stacked blur effects
+- [ ] `@supports not (backdrop-filter: blur(1px))` fallback present
+- [ ] `prefers-reduced-transparency: reduce` → opaque surface
+- [ ] Performance: no `backdrop-filter` on scrolling lists
 
 ## 6 · Icons & SVG
 
-- [ ] Neue UI-Glyphen als `<symbol>` im Sprite ergänzt, kein Ad-hoc-Unicode oder externes SVG
-- [ ] `stroke="currentColor"` / `fill="currentColor"` damit Icons die Textfarbe erben
-- [ ] Strichstärke `1.5–2 px` bei `24×24px`; Outline-Stil durchgängig (kein Mix mit Filled)
-- [ ] Icon-only-Buttons haben `aria-label` mit **Zweck** (nicht Aussehen)
-- [ ] Kategorie-Icons: exakt ein Emoji, keine ZWJ-Ketten
+- [ ] New UI glyphs added to the sprite as a `<symbol>`, no ad-hoc Unicode or external SVG
+- [ ] `stroke="currentColor"` / `fill="currentColor"` so icons inherit the text colour
+- [ ] Stroke width `1.5–2 px` at `24×24px`; outline style throughout (no mix with filled)
+- [ ] Icon-only buttons have an `aria-label` stating the **purpose** (not the appearance)
+- [ ] Category icons: exactly one emoji, no ZWJ sequences
 
-## 7 · Toolbars & Navigation
+## 7 · Toolbars & navigation
 
-- [ ] Top-Bar: links Navigation, mittig Titel, rechts max. 1 Sekundäraktion
-- [ ] Bottom-Bar: max. 5 Einträge, jede Tab mit Icon **und** Label (außer zentraler FAB)
-- [ ] Primäraktion (Buchung hinzufügen) nie in Overflow-Menü versteckt
-- [ ] Toolbar-Stil (Höhe, Material, Position) auf allen Screens identisch
-- [ ] Aktive Tab: Farbe + Indikator – nicht nur Farbe
+- [ ] Top bar: navigation on the left, title in the middle, at most 1 secondary action on the right
+- [ ] Bottom bar: at most 5 entries, every tab with icon **and** label (except the central FAB)
+- [ ] Primary action (add booking) never hidden in an overflow menu
+- [ ] Toolbar style (height, material, position) identical on all screens
+- [ ] Active tab: colour + indicator – not colour alone
 
-## 8 · Animationen & Motion
+## 8 · Animation & motion
 
-- [ ] `@media (prefers-reduced-motion: reduce)` → alle Transitions auf `0.01ms`, keine Animationen
-- [ ] Animationsdauer ausschließlich `var(--dur-fast/base/medium/slow)` – keine freien `s`/`ms`
-- [ ] Keine Spring-Effekte ohne konkreten Anlass
-- [ ] Liquid-Glass-Bewegung: `transition: transform var(--dur-base) ease-out`
+- [ ] `@media (prefers-reduced-motion: reduce)` → all transitions at `0.01ms`, no animations
+- [ ] Animation durations only `var(--dur-fast/base/medium/slow)` – no free `s`/`ms`
+- [ ] No spring effects without a concrete reason
+- [ ] Liquid Glass movement: `transition: transform var(--dur-base) ease-out`
 
-## 9 · Barrierefreiheit
+## 9 · Accessibility
 
-- [ ] Semantisches HTML: `<button>` statt `<div onclick>`, `<nav>`, `<main>`, `<section>`, `<h1…h3>` in korrekter Hierarchie
-- [ ] `aria-live="polite"` auf Sync-Status, Lade-Indikator, Toast
-- [ ] Sichtbarer Fokusring via `--focus-ring` auf allen interaktiven Elementen; kein `outline: none` ohne Ersatz
-- [ ] Modals: Focus-Trap aktiv + Fokus nach Schließen zurückgesetzt
-- [ ] Layout bis 200 % Browser-Zoom nicht gebrochen – keine festen `px`-Höhen die Text abschneiden
-- [ ] WCAG AA: `4.5:1` Text, `3:1` Grafik – in Light **und** Dark prüfen
-- [ ] Farbe nie als einziges Signal (Vorzeichen, Icon, Text ergänzen)
-- [ ] Charts haben Text-Zusammenfassung für Screenreader
-- [ ] `<html lang="de">` gesetzt
+- [ ] Semantic HTML: `<button>` instead of `<div onclick>`, `<nav>`, `<main>`, `<section>`, `<h1…h3>` in the correct hierarchy
+- [ ] `aria-live="polite"` on sync status, loading indicator, toast
+- [ ] Visible focus ring via `--focus-ring` on all interactive elements; no `outline: none` without a replacement
+- [ ] Modals: focus trap active + focus restored after closing
+- [ ] Layout intact up to 200 % browser zoom – no fixed `px` heights that cut off text
+- [ ] WCAG AA: `4.5:1` text, `3:1` graphics – check in light **and** dark
+- [ ] Colour never the only signal (add a sign, icon or text)
+- [ ] Charts have a text summary for screen readers
+- [ ] `<html lang="de">` set
 
-## 10 · Texte & Schreibstil (Apple Style Guide)
+## 10 · Copy & writing style (Apple Style Guide, German UI)
 
-- [ ] Sentence case auf Deutsch – kein Title Case bei Buttons/Labels
-- [ ] Verb-first-Buttons: „Speichern", „Löschen" – nicht „OK", „Ja"
-- [ ] Destruktive Aktionen immer mit „Abbrechen"-Alternative
-- [ ] Ellipse `…` (U+2026) – nicht `...`; En-Dash `–` (U+2013) – nicht `--`
-- [ ] „Tippen" nicht „Klicken" im Touch-Kontext
-- [ ] Fehlermeldungen: `[Was passiert.] [Wie beheben.]`; keine technischen Codes
-- [ ] Terminologie-Tabelle beachten: „Buchung" statt „Transaktion" in der UI
-- [ ] App-Name immer „PocketLog" – nie „Pocketlog" oder „pocket log"
+- [ ] Sentence case in German – no title case for buttons/labels
+- [ ] Verb-first buttons: "Speichern", "Löschen" – not "OK", "Ja"
+- [ ] Destructive actions always with an "Abbrechen" alternative
+- [ ] Ellipsis `…` (U+2026) – not `...`; en dash `–` (U+2013) – not `--`
+- [ ] "Tippen", not "Klicken", in a touch context
+- [ ] Error messages: `[What happened.] [How to fix it.]`; no technical codes
+- [ ] Follow the terminology table: "Buchung" instead of "Transaktion" in the UI
+- [ ] App name always "PocketLog" – never "Pocketlog" or "pocket log"
 
 ## 11 · Offline & PWA
 
-- [ ] Offline-Zustand sichtbar (Toast / Status-Indikator)
-- [ ] Sync-Statustext korrekt: „Wird synchronisiert…" / „Gespeichert" / „Offline – Änderungen werden gespeichert" / „Synchronisation fehlgeschlagen – Verbindung prüfen"
-- [ ] Neue API-Calls laufen über `api()` Helper (gleicher Origin oder `API`-Variable)
-- [ ] POST/PUT/DELETE: Outbox-fähig oder explizit dokumentiert warum nicht nötig
-- [ ] Neue statische Assets in `sw.js` precache-Liste eingetragen
+- [ ] Offline state visible (toast / status indicator)
+- [ ] Sync status text correct: "Wird synchronisiert…" / "Gespeichert" / "Offline – Änderungen werden gespeichert" / "Synchronisation fehlgeschlagen – Verbindung prüfen"
+- [ ] New API calls go through the `api()` helper (same origin or the `API` variable)
+- [ ] POST/PUT/DELETE: outbox-capable, or documented explicitly why that isn't needed
+- [ ] New static assets added to the precache list in `sw.js`

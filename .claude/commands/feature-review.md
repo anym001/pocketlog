@@ -1,122 +1,122 @@
 # Feature Review – Usability & Flow
 
-Führe eine vollständige Usability- und Ablauf-Prüfung für ein neues oder geändertes Feature durch.
+Run a complete usability and flow review for a new or changed feature.
 
-**Aufruf:** `/feature-review <Featurename oder kurze Beschreibung>`
+**Usage:** `/feature-review <feature name or short description>`
 
-Falls du nicht weißt, welches Feature gemeint ist, frage kurz nach: Wie heißt das Feature, was soll es ermöglichen, und wer sind die primären Nutzer?
+If it is unclear which feature is meant, ask briefly: What is the feature called, what should it make possible, and who are its primary users?
 
-## Schritt 1 – Kontext verstehen
+## Step 1 – Understand the context
 
-Lies zuerst:
-- `CLAUDE.md` (Architektur, API-Endpoints, Auth-Konzept)
-- `DESIGN_CONVENTIONS.md` (Grundprinzipien, Navigation, Toolbars)
-- Relevante Abschnitte in `frontend/index.html` (bestehende Views, Flows, JS-Funktionen)
-- Relevante Abschnitte in `backend/app/` (bestehende Endpoints, Schemas, CRUD)
+Read first:
+- `CLAUDE.md` (architecture, API endpoints, auth concept)
+- `DESIGN_CONVENTIONS.md` (core principles, navigation, toolbars)
+- Relevant sections of `frontend/index.html` (existing views, flows, JS functions)
+- Relevant sections of `backend/app/` (existing endpoints, schemas, CRUD)
 
-Fasse in 2–3 Sätzen zusammen, was das Feature macht und welchen Nutzen es bringt.
-
----
-
-## Schritt 2 – User-Flow-Analyse
-
-Beschreibe den vollständigen Flow als nummerierte Schritte:
-
-```
-1. Einstiegspunkt: Wo/wie gelangt der Nutzer zum Feature?
-2. Hauptaktion: Was ist die Kerninteraktion?
-3. Zwischenzustände: Was passiert während des Vorgangs?
-4. Erfolgszustand: Was sieht der Nutzer nach Abschluss?
-5. Rückkehr: Wie kehrt der Nutzer zur Hauptansicht zurück?
-```
-
-Prüfe dann:
-
-- [ ] **Einstieg erreichbar?** Ist der Einstiegspunkt in der Bottom-Bar, einem Kontextmenü oder einer klaren Aktion – oder muss der Nutzer suchen?
-- [ ] **Primäraktion sichtbar?** Die wichtigste Aktion ist ohne Scrollen und ohne Menü erreichbar
-- [ ] **Rückweg klar?** Es gibt immer einen „Abbrechen"- oder „Zurück"-Pfad ohne Datenverlust
-- [ ] **Maximale Tiefe:** Der Flow hat max. 3 Screen-Ebenen (Hauptansicht → Detail → Modal/Sheet)
-- [ ] **Tastatur/Eingabe:** Wenn Formulare vorhanden – `inputmode`, `enterkeyhint`, `autocapitalize`, `autocomplete` korrekt gesetzt?
+Summarise in 2–3 sentences what the feature does and what it is good for.
 
 ---
 
-## Schritt 3 – Vollständigkeit der UI-Zustände
+## Step 2 – User flow analysis
 
-Für jede neue View oder Komponente: Alle Zustände abgebildet?
+Describe the complete flow as numbered steps:
 
-| Zustand | Vorhanden? | Beschreibung / Fundort |
+```
+1. Entry point:  Where/how does the user reach the feature?
+2. Main action:  What is the core interaction?
+3. In between:   What happens during the process?
+4. Success:      What does the user see when it is done?
+5. Return:       How does the user get back to the main view?
+```
+
+Then check:
+
+- [ ] **Entry reachable?** The entry point is in the bottom bar, a context menu or a clear action – or does the user have to search for it?
+- [ ] **Primary action visible?** The most important action is reachable without scrolling and without a menu
+- [ ] **Clear way back?** There is always a "Cancel" or "Back" path without data loss
+- [ ] **Maximum depth:** The flow has at most 3 screen levels (main view → detail → modal/sheet)
+- [ ] **Keyboard/input:** If there are forms – are `inputmode`, `enterkeyhint`, `autocapitalize`, `autocomplete` set correctly?
+
+---
+
+## Step 3 – Completeness of the UI states
+
+For every new view or component: are all states covered?
+
+| State | Present? | Description / location |
 |---|---|---|
-| **Leer (Empty State)** | ✅ / ❌ | Klare Meldung + Handlungsaufforderung, kein leeres Layout |
-| **Laden (Loading)** | ✅ / ❌ | Skeleton oder Spinner, nie Leeraum ohne Feedback |
-| **Fehler (Error)** | ✅ / ❌ | `[Was passiert.] [Wie beheben.]` – kein tech. Fehlercode |
-| **Offline** | ✅ / ❌ | Einschränkungen sichtbar, Outbox-Hinweis wenn relevant |
-| **Erfolg** | ✅ / ❌ | Bestätigung ohne modalen Block (Toast oder Inline) |
-| **Destruktive Aktion** | ✅ / ❌ | Confirmation-Dialog mit Verb-Button + „Abbrechen" |
+| **Empty** | ✅ / ❌ | Clear message + call to action, no empty layout |
+| **Loading** | ✅ / ❌ | Skeleton or spinner, never blank space without feedback |
+| **Error** | ✅ / ❌ | `[What happened.] [How to fix it.]` – no technical error code |
+| **Offline** | ✅ / ❌ | Limitations visible, outbox hint where relevant |
+| **Success** | ✅ / ❌ | Confirmation without a blocking modal (toast or inline) |
+| **Destructive action** | ✅ / ❌ | Confirmation dialog with a verb button + "Cancel" |
 
-Fehlende Zustände als **kritische Funde** markieren.
-
----
-
-## Schritt 4 – Konsistenz mit bestehenden Patterns
-
-- [ ] **Navigation:** Nutzt das Feature Bottom-Bar, Top-Bar, Drawer oder Modal nach dem bestehenden Schema aus `DESIGN_CONVENTIONS.md`?
-- [ ] **Formulare:** Gleiche Struktur wie bestehende Sheets (Buchung hinzufügen/bearbeiten): Label → Input → Fehlermeldung unter dem Feld?
-- [ ] **Bestätigung/Abbruch:** Buttons in gleicher Reihenfolge wie bestehende Dialoge (Abbrechen links, primäre Aktion rechts)?
-- [ ] **Swipe-Gesten:** Swipe-to-Delete nur auf Listenelementen – nicht auf anderen Flächen?
-- [ ] **Toast statt Alert:** Erfolgs- und Info-Meldungen als Toast (`aria-live`), kein `window.alert()`
-- [ ] **Gleiche Terminologie:** „Buchung" statt „Transaktion", „Tippen" statt „Klicken" in allen neuen Texten
+Mark missing states as **critical findings**.
 
 ---
 
-## Schritt 5 – Backend- & Datenfluss-Review
+## Step 4 – Consistency with existing patterns
 
-- [ ] Braucht das Feature neue API-Endpoints? Falls ja: in `main.py`, `schemas.py`, `crud.py` angelegt, `user_id`-Filterung vorhanden?
-- [ ] Neue Datenbankfelder? → Alembic-Revision nötig, kein manuelles `ALTER TABLE`
-- [ ] Schreibvorgänge laufen über den `api()` Helper → automatisch Outbox-fähig
-- [ ] Leseoperationen gecacht oder tolerant gegenüber Offline-Zustand?
-- [ ] Auth: Kein Endpoint ohne `CurrentUser`-Dependency erreichbar
-
----
-
-## Schritt 6 – Barrierefreiheit (Feature-spezifisch)
-
-- [ ] Neue interaktive Elemente: Touch-Target ≥ 44×44 px
-- [ ] Dynamische Inhalte (Ergebnisse, Status): `aria-live="polite"` gesetzt
-- [ ] Modals/Sheets: Focus-Trap + Fokus-Rückgabe beim Schließen
-- [ ] Icon-only-Buttons: `aria-label` mit Zweck
-- [ ] Neue Animationen respektieren `prefers-reduced-motion`
+- [ ] **Navigation:** Does the feature use the bottom bar, top bar, drawer or modal the way `DESIGN_CONVENTIONS.md` describes?
+- [ ] **Forms:** Same structure as the existing sheets (add/edit booking): label → input → error message below the field?
+- [ ] **Confirm/cancel:** Buttons in the same order as in the existing dialogs (cancel on the left, primary action on the right)?
+- [ ] **Swipe gestures:** Swipe-to-delete on list items only – not on other surfaces?
+- [ ] **Toast, not alert:** Success and info messages as a toast (`aria-live`), no `window.alert()`
+- [ ] **Same terminology:** in German UI copy "Buchung" instead of "Transaktion", "Tippen" instead of "Klicken" in all new texts
 
 ---
 
-## Schritt 7 – Abschlussbewertung
+## Step 5 – Backend & data flow review
 
-Bewerte das Feature in drei Kategorien:
-
-**Kritisch (muss vor dem Merge behoben werden)**
-→ Fehlende Fehlerzustände, fehlende Barrierefreiheit, Navigation ohne Rückweg, kein Offline-Handling bei Schreibvorgängen
-
-**Wichtig (sollte im gleichen PR behoben werden)**
-→ Inkonsistente Patterns, fehlende Empty States, falsche Terminologie
-
-**Optional (kann als Follow-up Issue angelegt werden)**
-→ Verbesserungsvorschläge, alternative Flows, Nice-to-have-Zustände
-
-Gib eine klare Empfehlung: **Merge-ready / Überarbeitung nötig / Grundlegendes Problem**.
+- [ ] Does the feature need new API endpoints? If so: added in `main.py`, `schemas.py`, `crud.py`, with `user_id` filtering?
+- [ ] New database fields? → Alembic revision required, no manual `ALTER TABLE`
+- [ ] Writes go through the `api()` helper → automatically outbox-capable
+- [ ] Reads cached or tolerant of being offline?
+- [ ] Auth: no endpoint reachable without the `CurrentUser` dependency
 
 ---
 
-## Schritt 8 – Ergebnis-Datei
+## Step 6 – Accessibility (feature-specific)
 
-Schreibe den Bericht **immer** in eine neue Datei `docs/FEATURE_REVIEW_<feature-slug>_<YYYY-MM-DD>.md` (Slug: kebab-case-Kurzname des Features, Datum von heute). Format-Vorlage: das archivierte `docs/DESIGN_REVIEW_2026-05-15.md`.
+- [ ] New interactive elements: touch target ≥ 44×44 px
+- [ ] Dynamic content (results, status): `aria-live="polite"` set
+- [ ] Modals/sheets: focus trap + focus returned on close
+- [ ] Icon-only buttons: `aria-label` stating the purpose
+- [ ] New animations respect `prefers-reduced-motion`
 
-Pflicht-Struktur der Datei:
+---
 
-- Header mit Datum, Featurename, Bezug (geänderte/relevante Dateien + Zeilenzahl), Grundlage (`DESIGN_CONVENTIONS.md`, `CLAUDE.md`)
-- Hinweis-Satz: „Checkboxen zum Abhaken beim Bearbeiten. Reihenfolge folgt Priorität (Kritisch → Polish)."
-- Kurze Feature-Zusammenfassung (2–3 Sätze) aus Schritt 1
-- Tabelle der UI-Zustände aus Schritt 3 als eigener Abschnitt
-- Funde nach Priorität sortiert (Kritisch → Wichtig → Optional), durchnummeriert
-- Jeder Punkt mit `### [ ] N. Titel`, Fundort, kurzer Problembeschreibung und konkretem Fix-Snippet
-- Abschluss-Empfehlung (Merge-ready / Überarbeitung nötig / Grundlegendes Problem) plus Zusammenfassungstabelle (Anzahl pro Priorität)
+## Step 7 – Final assessment
 
-Datei selbst legt nur die Funde an — keine eigenmächtigen Fixes im Code. Anschließend committen und auf die Branch pushen (siehe Branch-Vorgaben aus dem Session-Kontext); der User hakt die Punkte beim Abarbeiten ab.
+Rate the feature in three categories:
+
+**Critical (must be fixed before the merge)**
+→ Missing error states, missing accessibility, navigation without a way back, no offline handling for writes
+
+**Important (should be fixed in the same PR)**
+→ Inconsistent patterns, missing empty states, wrong terminology
+
+**Optional (can become a follow-up issue)**
+→ Suggestions for improvement, alternative flows, nice-to-have states
+
+Give a clear recommendation: **Merge-ready / Needs work / Fundamental problem**.
+
+---
+
+## Step 8 – Result file
+
+**Always** write the report to a new file `docs/FEATURE_REVIEW_<feature-slug>_<YYYY-MM-DD>.md` (slug: kebab-case short name of the feature, date of today). Format template: `docs/FEATURE_REVIEW_neue-buchung-tags_2026-08-23.md`.
+
+Required structure of the file:
+
+- Header with date, feature name, scope (changed/relevant files + line counts), basis (`DESIGN_CONVENTIONS.md`, `CLAUDE.md`)
+- Note: "Checkboxes to tick off while working through this. Order follows priority (critical → polish)."
+- Short feature summary (2–3 sentences) from step 1
+- Table of the UI states from step 3 as its own section
+- Findings sorted by priority (critical → important → optional), numbered
+- Each item with `### [ ] N. Title`, location, short problem description and a concrete fix snippet
+- Final recommendation (Merge-ready / Needs work / Fundamental problem) plus a summary table (count per priority)
+
+The file only records the findings — no fixes in the code on your own initiative. Then commit and push to the branch (see the branch rules in the session context); the user ticks off the items while working through them.

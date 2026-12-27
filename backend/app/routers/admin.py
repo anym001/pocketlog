@@ -87,8 +87,8 @@ def admin_reset_password(
         db, target_id=user_id, actor_id=admin.id, allow_admin_target=True
     )
     crud.set_user_password(db, target, payload.new_password, force_change=True)
-    # Sicherheit: alle Sessions des betroffenen Users wegwerfen, damit
-    # ein bereits eingeloggter Tab nicht weiterläuft.
+    # Security: drop all sessions of the affected user, so a tab that is
+    # already signed in doesn't keep working.
     revoked = auth.revoke_all_user_sessions(db, target.id)
     audit.info(
         "auth.password.reset_admin actor_admin_id=%s target_id=%s "
