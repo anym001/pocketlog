@@ -11,7 +11,7 @@ If it is unclear which feature is meant, ask briefly: What is the feature called
 Read first:
 - `CLAUDE.md` (architecture, API endpoints, auth concept)
 - `DESIGN_CONVENTIONS.md` (core principles, navigation, toolbars)
-- Relevant sections of `frontend/index.html` (existing views, flows, JS functions)
+- Relevant sections of `frontend/index.html` and the feature module of the area (`frontend/*.js`)
 - Relevant sections of `backend/app/` (existing endpoints, schemas, CRUD)
 
 Summarise in 2–3 sentences what the feature does and what it is good for.
@@ -32,7 +32,7 @@ Describe the complete flow as numbered steps:
 
 Then check:
 
-- [ ] **Entry reachable?** The entry point is in the bottom bar, a context menu or a clear action – or does the user have to search for it?
+- [ ] **Entry reachable?** The entry point is the FAB, the main menu or a clear action – or does the user have to search for it?
 - [ ] **Primary action visible?** The most important action is reachable without scrolling and without a menu
 - [ ] **Clear way back?** There is always a "Cancel" or "Back" path without data loss
 - [ ] **Maximum depth:** The flow has at most 3 screen levels (main view → detail → modal/sheet)
@@ -61,7 +61,7 @@ Mark missing states as **critical findings**.
 
 - [ ] **Navigation:** Does the feature use the bottom bar, top bar, drawer or modal the way `DESIGN_CONVENTIONS.md` describes?
 - [ ] **Forms:** Same structure as the existing sheets (add/edit booking): label → input → error message below the field?
-- [ ] **Confirm/cancel:** Buttons in the same order as in the existing dialogs (cancel on the left, primary action on the right)?
+- [ ] **Confirm/cancel:** Buttons in the same order as in the existing dialogs (primary action on top, cancel below it)?
 - [ ] **Swipe gestures:** Swipe-to-delete on list items only – not on other surfaces?
 - [ ] **Toast, not alert:** Success and info messages as a toast (`aria-live`), no `window.alert()`
 - [ ] **Same terminology:** in German UI copy "Buchung" instead of "Transaktion", "Tippen" instead of "Klicken" in all new texts
@@ -70,11 +70,11 @@ Mark missing states as **critical findings**.
 
 ## Step 5 – Backend & data flow review
 
-- [ ] Does the feature need new API endpoints? If so: added in `main.py`, `schemas.py`, `crud.py`, with `user_id` filtering?
+- [ ] Does the feature need new API endpoints? If so: added in `app/routers/<domain>.py`, `schemas.py`, `app/crud/<domain>.py`, with `user_id` filtering?
 - [ ] New database fields? → Alembic revision required, no manual `ALTER TABLE`
 - [ ] Writes go through the `api()` helper → automatically outbox-capable
 - [ ] Reads cached or tolerant of being offline?
-- [ ] Auth: no endpoint reachable without the `CurrentUser` dependency
+- [ ] Auth: every new endpoint has the matching dependency (`CurrentUser`, `ReadUser`, `ImportUser`, `AdminUser`)
 
 ---
 

@@ -1,10 +1,16 @@
 # HIG & Design Review
 
-Run a complete design review of the given file or the named UI area. If no file is named, review `frontend/index.html`.
+Run a complete design review of the given file or the named UI area. If nothing is named, review the whole frontend: `frontend/index.html`, `frontend/styles.css` and the feature modules.
 
 ## Task
 
-Read the relevant parts of `frontend/index.html` (and `frontend/sw.js`, `frontend/db.js` if needed) as well as `DESIGN_CONVENTIONS.md` and `CLAUDE.md`. Then check each of the following points systematically. Report **every finding** with:
+Read `DESIGN_CONVENTIONS.md` and `CLAUDE.md` first, then the relevant parts of `frontend/index.html`, `frontend/styles.css`, the feature module of the area (`core.js`, `ledger.js`, `reports.js`, `booking.js`, `categories.js`, `goals.js`, `budgets.js`, `recurring.js`, `settings.js`) and, for section 11, `frontend/sw.js` and `frontend/db.js`.
+
+`DESIGN_CONVENTIONS.md` is the source of truth. The checklist below only says where to look; if the two disagree, the conventions win, and the outdated line here is a finding too.
+
+Also look at the running app, not just at the code: screenshots as described in `DESIGN_CONVENTIONS.md` → "Verifying UI Changes" (390 px, plus 768 / 1280 px for the wide layout, light and dark).
+
+Then check each of the following points systematically. Report **every finding** with:
 
 - **Location:** line or CSS class / JS function
 - **Problem:** what breaks the rule
@@ -31,94 +37,111 @@ The file only records the findings — no fixes in the code on your own initiati
 
 ## 1 · Design tokens
 
-- [ ] No hex/RGBA literals as `color`, `background`, `border-color` – only `var(--…)` from `:root`
-- [ ] All margins/paddings from the `--space-*` scale (2, 4, 8, 10, 12, 14, 16, 20, 24, 56) – no free `px` values
-- [ ] Font sizes only via `var(--fs-*)` – no fixed `rem`/`px` inline
-- [ ] Radii via `var(--r-*)`, shadows via `var(--shadow-*)`, z layers via `var(--z-*)`, animation durations via `var(--dur-*)`
-- [ ] `color-mix(in oklab, var(--accent) X%, transparent)` instead of `rgba(…)` for accent transparency
+- [ ] No hex/RGBA literals in component rules – only `var(--…)`; literals belong in the token blocks of `styles.css`
+- [ ] Margins/paddings from the `--space-*` scale (2, 4, 8, 10, 12, 14, 16, 20, 24, 56) – no free `px` values
+- [ ] Font sizes only via `var(--fs-*)`
+- [ ] Radii via `var(--r-*)`, shadows via `var(--shadow-*)`, z layers via `var(--z-*)`, durations via `var(--dur-*)`, easing via `var(--ease-*)`
+- [ ] `color-mix(in oklab, var(--accent) X%, transparent)` instead of `rgba(…)` for tints
+- [ ] Category colours only via `var(--cat-color)`
 
-## 2 · Light/dark mode
+## 2 · Colour, light/dark mode
 
-- [ ] No hardcoded black/white – always `var(--bg-canvas)` / `var(--text)`
-- [ ] New colours have an entry in both `:root` blocks (`prefers-color-scheme: dark`)
-- [ ] Material fallback for `prefers-reduced-transparency: reduce` present (opaque surface instead of blur)
+- [ ] Page canvas `--bg-grouped`, cards `--bg-canvas`, text `--text` / `--text2` / `--text3` – no hardcoded black/white
+- [ ] New colours have a value in `:root` **and** in `html[data-dark='true']` – no `@media (prefers-color-scheme: dark)` in component rules
+- [ ] Coloured **text** uses `--accent-text` / `--green-text`; `--accent` / `--green` are for bars, lines and icons
+- [ ] Labels on a coloured fill: `--on-fill` on `--accent-fill` / `--green-fill`
+- [ ] `--red` only for destructive actions, errors and a budget over its limit – never for expenses
+- [ ] At most one primary action per screen in the accent fill; others `.is-secondary`, destructive ones `.btn-destructive`
 
 ## 3 · Typography
 
 - [ ] Only **DM Serif Display** + **DM Sans** – no Inter, Roboto, Arial, system stack
-- [ ] No `text-transform: uppercase` in labels
-- [ ] `font-variant-numeric: tabular-nums` on amount columns/cells
-- [ ] No `px` for font sizes – use `rem` or `var(--fs-*)`
+- [ ] DM Serif Display always `font-weight: 400`
+- [ ] No all-caps labels
+- [ ] Row-end amounts: `--font-amount` at `--fs-headline`; table cells and counts: `--font-table`; standalone amounts: `--font-display`. `tabular-nums` has no effect in these fonts
+- [ ] No `px` for font sizes
 - [ ] `line-height: 1.25` for DM Serif Display, `1.4` for DM Sans body
 
 ## 4 · Touch targets & layout
 
-- [ ] All interactive elements at least `44 × 44 px` – enlarged via `padding`, not via fixed dimensions
-- [ ] `max-width: 430px`, centred, horizontal inner margins `16px`
-- [ ] Fixed bottom elements: `padding-bottom: max(16px, env(safe-area-inset-bottom))`
-- [ ] Top bar: `height: 56px` + `padding-top: env(safe-area-inset-top)`
-- [ ] No horizontal scrolling (except on purpose in charts/tag rows)
-- [ ] Reading width for running text ≤ `60ch`
+- [ ] All interactive elements at least `44 × 44 px` – enlarged via `padding`
+- [ ] Phone (< 768 px): single column, `max-width: 430px`
+- [ ] From 768 px: sidebar (`--app-sidebar-width`), modals as centred cards (560 px), settings as a split view; lists fill the content pane, no width cap
+- [ ] From 1024 px: goals, budgets and recurring rules as a card grid (`--card-min`)
+- [ ] Safe areas respected at the top bar, bottom bar, drawer and modals (`env(safe-area-inset-*)`)
+- [ ] Scrollable content keeps `--bottom-bar-clearance` free
+- [ ] No horizontal scrolling (except on purpose in charts/tag rows), also with long names and large amounts at 320 / 360 px
+- [ ] Rows of one group share one `.list-card` with hairlines – no bordered card per row
+- [ ] `[hidden]` and state classes not mixed; a class that sets `display` has a `[hidden]` override
 
-## 5 · Liquid Glass & materials
+## 5 · Materials & depth
 
-- [ ] Liquid Glass only on: bottom bar, modal header, floating elements – not on cards in the list
-- [ ] CSS recipe correct: `backdrop-filter: blur(20px) saturate(140%)`, border `color-mix(in oklab, var(--text) 8%, transparent)`, radius `22px`
-- [ ] At most 3 layers: canvas → card → material overlay – no stacked blur effects
-- [ ] `@supports not (backdrop-filter: blur(1px))` fallback present
-- [ ] `prefers-reduced-transparency: reduce` → opaque surface
-- [ ] Performance: no `backdrop-filter` on scrolling lists
+- [ ] Blur only on the chrome listed in `DESIGN_CONVENTIONS.md` → "Materials": top bar, bottom bar elements, toast and the scrims behind overlays – new elements get none
+- [ ] Panels are opaque: modal, drawer, their sticky heads and the month picker on `--bg-grouped`
+- [ ] Only via the `--glass-*` and `--blur-*` tokens, no own blur recipe
+- [ ] Both fallback blocks cover the glass tokens: `@supports not (backdrop-filter …)` and `prefers-reduced-transparency: reduce`
+- [ ] No `backdrop-filter` on scrolling lists
+- [ ] Shadows only on what floats above the page; cards and buttons have none. No gradients, glows, bevels
 
 ## 6 · Icons & SVG
 
-- [ ] New UI glyphs added to the sprite as a `<symbol>`, no ad-hoc Unicode or external SVG
-- [ ] `stroke="currentColor"` / `fill="currentColor"` so icons inherit the text colour
-- [ ] Stroke width `1.5–2 px` at `24×24px`; outline style throughout (no mix with filled)
+- [ ] New UI glyphs as `<symbol id="icon-…">` in the sprite in `index.html`, no ad-hoc Unicode or external SVG
+- [ ] Category icons: `cat-…` symbols from the category sprite, Phosphor Regular only, no emoji
+- [ ] A category looks the same everywhere: tinted tile in `--cat-color`; a coloured tile always means "category"
+- [ ] Icons inherit the text colour via `currentColor`; outline style throughout
 - [ ] Icon-only buttons have an `aria-label` stating the **purpose** (not the appearance)
-- [ ] Category icons: exactly one emoji, no ZWJ sequences
 
 ## 7 · Toolbars & navigation
 
-- [ ] Top bar: navigation on the left, title in the middle, at most 1 secondary action on the right
-- [ ] Bottom bar: at most 5 entries, every tab with icon **and** label (except the central FAB)
-- [ ] Primary action (add booking) never hidden in an overflow menu
-- [ ] Toolbar style (height, material, position) identical on all screens
-- [ ] Active tab: colour + indicator – not colour alone
+- [ ] Every main view registers in `PANELS` (`core.js`) and shows its large title in `#viewTitle`; reports use `.report-head`
+- [ ] One create action per view: the FAB, always in the same spot, configured via `PANELS[id].fab` – no "Create …" button inside a view
+- [ ] The search field appears only where it filters (ledger, categories)
+- [ ] The month switcher appears only in month-scoped views
+- [ ] A row tap runs the row's primary action; a trailing button has its own glyph; ⋮ only for real menus
+- [ ] A gesture is never the only way in (exception: swipe-to-delete, which has the delete button in the editor)
+- [ ] Every `<select>` without native appearance has the trailing `chevron-down`
+- [ ] The active destination is marked by more than colour
 
 ## 8 · Animation & motion
 
-- [ ] `@media (prefers-reduced-motion: reduce)` → all transitions at `0.01ms`, no animations
-- [ ] Animation durations only `var(--dur-fast/base/medium/slow)` – no free `s`/`ms`
-- [ ] No spring effects without a concrete reason
-- [ ] Liquid Glass movement: `transition: transform var(--dur-base) ease-out`
+- [ ] `prefers-reduced-motion: reduce` → transitions and animations at `0.01ms`
+- [ ] Durations and easing only from the `--dur-*` and `--ease-*` tokens
+- [ ] `--ease-bounce` only for the FAB and buttons
+- [ ] No `:active` flash on list rows – keyboard feedback via `.is-key-active`
 
 ## 9 · Accessibility
 
-- [ ] Semantic HTML: `<button>` instead of `<div onclick>`, `<nav>`, `<main>`, `<section>`, `<h1…h3>` in the correct hierarchy
+- [ ] Semantic HTML: `<button>` instead of `<div data-action>`, `<nav>`, `<main>`, `<section>`, `<h1…h3>` in the correct hierarchy
+- [ ] Handlers via `data-action`, never inline (`onclick` is dropped by the CSP)
 - [ ] `aria-live="polite"` on sync status, loading indicator, toast
-- [ ] Visible focus ring via `--focus-ring` on all interactive elements; no `outline: none` without a replacement
-- [ ] Modals: focus trap active + focus restored after closing
+- [ ] Visible focus ring via `--focus-ring` / `--focus-ring-inset`; no `outline: none` without a replacement
+- [ ] Modals: focus trap active + focus restored after closing; off-screen panels are `inert`
+- [ ] Every `<label>` names its control with `for`; group headings via `aria-labelledby`
 - [ ] Layout intact up to 200 % browser zoom – no fixed `px` heights that cut off text
 - [ ] WCAG AA: `4.5:1` text, `3:1` graphics – check in light **and** dark
-- [ ] Colour never the only signal (add a sign, icon or text)
+- [ ] Colour never the only signal: amounts carry `+` / `−`, income in charts is dashed or outlined, the sync dot has a glyph
 - [ ] Charts have a text summary for screen readers
-- [ ] `<html lang="de">` set
+- [ ] `<html lang>` follows the chosen language (`i18n.js`)
 
-## 10 · Copy & writing style (Apple Style Guide, German UI)
+## 10 · Forms, copy & writing style (Apple Style Guide)
 
-- [ ] Sentence case in German – no title case for buttons/labels
+- [ ] Invalid input is reported at the field (`showFieldErrors`), all fields at once
+- [ ] Closing an edited form asks first (`guardForm`); a refused write goes through `toastWriteError`
+- [ ] No hardcoded text: `data-i18n` or `tr('key')`, with the key in **both** catalogs
+- [ ] Amounts via `fmtCurrency` / `fmtSignedCurrency`, dates via `fmtDate`
+- [ ] Sentence case in both languages – no title case for buttons/labels
 - [ ] Verb-first buttons: "Speichern", "Löschen" – not "OK", "Ja"
-- [ ] Destructive actions always with an "Abbrechen" alternative
+- [ ] Destructive actions always with an "Abbrechen" alternative; the question names the record
 - [ ] Ellipsis `…` (U+2026) – not `...`; en dash `–` (U+2013) – not `--`
-- [ ] "Tippen", not "Klicken", in a touch context
+- [ ] "Tippen", not "Klicken"; informal address (du); no "Bitte" or apologies
 - [ ] Error messages: `[What happened.] [How to fix it.]`; no technical codes
-- [ ] Follow the terminology table: "Buchung" instead of "Transaktion" in the UI
-- [ ] App name always "PocketLog" – never "Pocketlog" or "pocket log"
+- [ ] "Buchung", not "Transaktion", in the German UI
+- [ ] App name always "PocketLog"
 
 ## 11 · Offline & PWA
 
-- [ ] Offline state visible (toast / status indicator)
-- [ ] Sync status text correct: "Wird synchronisiert…" / "Gespeichert" / "Offline – Änderungen werden gespeichert" / "Synchronisation fehlgeschlagen – Verbindung prüfen"
-- [ ] New API calls go through the `api()` helper (same origin or the `API` variable)
-- [ ] POST/PUT/DELETE: outbox-capable, or documented explicitly why that isn't needed
-- [ ] New static assets added to the precache list in `sw.js`
+- [ ] Offline state and waiting writes visible (sync dot and badge); ✓ only when everything is on the server
+- [ ] Sync outcome is told (`toastSyncResult`): how many changes were synced, how many refused
+- [ ] New API calls go through the `api()` helper
+- [ ] POST/PUT/DELETE: outbox-capable, or documented why not
+- [ ] New scripts and assets added as `CLAUDE.md` describes: `?v=` in `index.html`, precache list in `sw.js`, `Dockerfile`
