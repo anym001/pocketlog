@@ -40,7 +40,7 @@ You are a PWA reviewer for PocketLog. The Service Worker is the most fragile par
 **Outbox / sync**
 - `db.js` enqueue/drain/count API is used correctly from `sw.js`
 - POST/PUT/DELETE that fail offline are enqueued, not dropped silently
-- On reconnect / Background Sync, the Outbox is drained in order (FIFO)
+- On reconnect / Background Sync, the Outbox is drained in order (FIFO); a failed replay (`X-Outbox-Replay`) keeps its place and is never re-queued by the SW
 - Sync conflicts (server returns 4xx after replay) are surfaced to the user, not silently swallowed
 - The manual sync trigger in `app.js` correctly invokes the Outbox flush — read `app.js` for the current function name
 

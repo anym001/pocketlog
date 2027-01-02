@@ -1,13 +1,13 @@
 {
   "name": "PocketLog",
   "short_name": "PocketLog",
-  "description": "Privates Haushaltsbuch als PWA – Daten auf dem eigenen Server.",
+  "description": "Private household budget as a PWA – your data on your own server.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "background_color": "#f2f2f7",
   "theme_color": "#d97757",
-  "lang": "de",
+  "lang": "en",
   "icons": [
     {
       "src": "/icons/icon-192.png",

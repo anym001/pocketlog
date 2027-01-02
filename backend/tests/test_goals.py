@@ -294,3 +294,31 @@ def test_user_delete_cascades_goals(db_session):
     crud.delete_user(db_session, user)
     db_session.expire_all()
     assert db_session.query(models.Goal).filter(models.Goal.user_id == uid).count() == 0
+
+
+def test_counted_type_defaults_and_is_kept(client):
+    """Clients that don't know the field get income, and never reset a choice."""
+    cat = _new_category(client)
+    goal = client.post("/api/goals", json=_savings_payload(cat)).json()
+    assert goal["counted_type"] == "in"
+
+    url = f"/api/goals/{goal['id']}"
+    chosen = client.put(url, json=_savings_payload(cat, counted_type="out"))
+    assert chosen.json()["counted_type"] == "out"
+    unaware = client.put(url, json=_savings_payload(cat, name="Renamed"))
+    assert unaware.json()["counted_type"] == "out"
+
+
+def test_debt_always_counts_expenses(client):
+    cat = _new_category(client)
+    debt = client.post("/api/goals", json=_debt_payload(cat, counted_type="in")).json()
+    assert debt["counted_type"] == "out"
+    # Turned into a savings goal without a choice: back to income.
+    res = client.put(f"/api/goals/{debt['id']}", json=_savings_payload(cat))
+    assert res.json()["counted_type"] == "in"
+
+
+def test_counted_type_rejects_other_values(client):
+    cat = _new_category(client)
+    res = client.post("/api/goals", json=_savings_payload(cat, counted_type="both"))
+    assert res.status_code == 422

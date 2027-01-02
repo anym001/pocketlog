@@ -1,5 +1,5 @@
-"""Force-Change-Password-Pfad: blockt App-Endpoints, löst Flag nach
-erfolgreichem Change, invalidiert andere Sessions."""
+"""Forced password change: blocks the app endpoints, clears the flag after a
+successful change, invalidates other sessions."""
 
 from __future__ import annotations
 
@@ -9,8 +9,8 @@ from .conftest import TEST_PASSWORD
 
 
 def _force_pw_client(app, db_session):
-    """Pro Aufruf einen frischen User — UUID im Namen, damit Tests in
-    derselben Suite nicht über die UNIQUE-Constraint kollidieren."""
+    """A fresh user per call, with a UUID in the name, so tests in the same
+    suite don't collide on the UNIQUE constraint."""
     import uuid
 
     from app import crud
@@ -41,8 +41,8 @@ def test_force_change_blocks_normal_endpoints(app, db_session):
 
 
 def test_force_change_allows_me_and_change_password(app, db_session):
-    """me und change-password müssen erreichbar bleiben, damit das
-    Frontend das Flag überhaupt erkennen und auflösen kann."""
+    """me and change-password must stay reachable, so the frontend can detect
+    and resolve the flag at all."""
     client, _ = _force_pw_client(app, db_session)
 
     me = client.get("/api/auth/me")
@@ -68,8 +68,8 @@ def test_change_password_clears_flag_and_unlocks_api(app, db_session):
 
 
 def test_change_password_invalidates_other_sessions(app, db_session):
-    """Ein parallel eingeloggter Tab (Session B) muss nach dem
-    Password-Change in Session A einen 401 sehen."""
+    """A tab signed in in parallel (session B) must get a 401 after the
+    password change in session A."""
     from app import crud
 
     user = crud.create_user(
@@ -91,11 +91,11 @@ def test_change_password_invalidates_other_sessions(app, db_session):
         "/api/auth/login", json={"username": user.username, "password": TEST_PASSWORD}
     )
 
-    # Beide klappen gerade noch
+    # Both still work at this point.
     assert a.get("/api/categories").status_code == 200
     assert b.get("/api/categories").status_code == 200
 
-    # In A das Passwort ändern.
+    # Change the password in A.
     res = a.post(
         "/api/auth/change-password",
         json={
@@ -105,13 +105,13 @@ def test_change_password_invalidates_other_sessions(app, db_session):
     )
     assert res.status_code == 204
 
-    # B sollte jetzt aus sein.
+    # B should be signed out now.
     assert b.get("/api/categories").status_code == 401
 
 
 def _voluntary_client(app, db_session):
-    """User mit ``force_change_password=False`` — Self-Service-Pfad.
-    Hier ist die ``current_password``-Verifikation aktiv."""
+    """User with ``force_change_password=False``, the self-service path. Here
+    the ``current_password`` check is active."""
     import uuid
 
     from app import crud
@@ -143,9 +143,9 @@ def test_change_password_rejects_short_new_password(app, db_session):
 
 
 def test_change_password_rejects_wrong_current_in_voluntary_change(app, db_session):
-    """Im normalen Self-Service-Pfad (force_change=False) muss
-    ``current_password`` stimmen — sonst könnte ein Session-Dieb das
-    Passwort umhängen."""
+    """In the regular self-service path (force_change=False)
+    ``current_password`` must be right; otherwise someone with a stolen session
+    could change the password."""
     client, _ = _voluntary_client(app, db_session)
     res = client.post(
         "/api/auth/change-password",
@@ -172,11 +172,10 @@ def test_change_password_rejects_reused_password_in_voluntary_change(app, db_ses
 
 
 def test_force_change_skips_current_password_verification(app, db_session):
-    """Im Force-Change-Zustand ist das ``current_password`` administrativ
-    (Admin-Reset oder CLI-Bootstrap) — die Verifikation würde nichts
-    beweisen und nur Migranten/Recovered-User aussperren. Wir nehmen
-    einen falschen ``current_password``-Wert hier akzeptiert hin, weil
-    der User das Passwort eh sofort ändern MUSS."""
+    """In the forced-change state ``current_password`` was set administratively
+    (admin reset or CLI bootstrap). Checking it would prove nothing and only
+    lock out migrated or recovered users. A wrong ``current_password`` is
+    accepted here, because the user MUST change the password right away anyway."""
     client, user = _force_pw_client(app, db_session)
     res = client.post(
         "/api/auth/change-password",

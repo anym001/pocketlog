@@ -1,18 +1,18 @@
-"""App-eigene Session-Auth.
+"""The app's own session auth.
 
-Sammelt Passwort-Hashing, Session-Token-Verwaltung, CSRF-Generierung
-und das Brute-Force-Backoff hinter einer schlanken Schnittstelle, damit
-``main.py`` und ``crud.py`` schlank bleiben.
+Keeps password hashing, session tokens, CSRF tokens and the brute-force backoff
+behind one small interface, so the routers and ``crud`` stay lean.
 
-Threat-Model siehe ``CLAUDE.md`` und ``docs/SETUP.md``. Kurzfassung:
-- SWAG + Authentik schützen die Domain (Forward-Auth). Diese Schicht
-  authentifiziert *keinen* PocketLog-Account mehr.
-- App-Session läuft über einen HttpOnly-Cookie mit opakem Token. Der
-  DB-Eintrag hält nur den sha256-Hash, sodass ein DB-Leak nicht in
-  einen Session-Hijack umgemünzt werden kann.
-- CSRF-Schutz via Double-Submit-Cookie. Das CSRF-Token ist NICHT
-  HttpOnly, JS liest es aus dem Cookie und schickt es als
-  ``X-CSRF-Token``-Header bei jedem non-GET zurück.
+Threat model: see the auth section in ``CLAUDE.md``. In short:
+- PocketLog authenticates its own accounts. A forward-auth proxy in front of it
+  (e.g. Authentik) is optional, protects the domain only and signs nobody in
+  here.
+- The app session is an HttpOnly cookie holding an opaque token. The database
+  stores only its SHA-256 hash, so a database leak can't be turned into a
+  session hijack.
+- CSRF protection is a double-submit cookie. The CSRF token is NOT HttpOnly: JS
+  reads it from the cookie and sends it back as the ``X-CSRF-Token`` header on
+  every non-GET request.
 """
 
 from __future__ import annotations
@@ -35,31 +35,30 @@ from .constants import LOCKOUT_MAX_SECONDS, LOCKOUT_THRESHOLD
 from .db_retry import is_retryable_operational_error
 
 # ---------------------------------------------------------------------
-# Passwort-Hashing
+# Password hashing
 # ---------------------------------------------------------------------
 
-# Library-Defaults. Argon2-cffi pflegt diese Werte konservativ; bei
-# Hardware-Upgrades kann ``needs_rehash`` später eine Migration triggern.
+# Library defaults. argon2-cffi keeps them conservative; when they are raised,
+# ``maybe_rehash_password`` moves existing hashes over at the next login.
 _hasher = PasswordHasher()
 
-# Konstanter Hash für Login-Versuche gegen nicht existente User. Ohne
-# diesen Dummy-Verify wäre der Code-Pfad „User existiert" sichtbar
-# länger (Argon2 läuft ca. 50ms, der „kein User"-Pfad &lt; 1ms) — was
-# Username-Enumeration via Timing trivial macht. Der Wert wird einmal
-# beim Modul-Import erzeugt; sein Inhalt ist irrelevant.
+# Constant hash for login attempts against unknown users. Without this dummy
+# verify the "user exists" path would be visibly slower (Argon2 takes about 50
+# ms, the "no user" path under 1 ms), which makes username enumeration via
+# timing trivial. Created once at module import; its content is irrelevant.
 _DUMMY_PASSWORD_HASH = _hasher.hash(
     "dummy-password-never-matched-by-real-users-" + secrets.token_hex(16)
 )
 
 
 def hash_password(plain: str) -> str:
-    """Argon2id-Hash inkl. eingebetteter Salt und Parameter."""
+    """Argon2id hash including the embedded salt and parameters."""
     return _hasher.hash(plain)
 
 
 def verify_password(plain: str, hashed: str | None) -> bool:
-    """Verifiziert ein Passwort. Gibt ``False`` zurück bei jedem
-    Fehlerzustand (NULL-Hash, Format-Fehler, Mismatch). Wirft nicht."""
+    """Verify a password. Returns ``False`` for every failure (NULL hash,
+    malformed hash, mismatch). Never raises."""
     if hashed is None:
         return False
     try:
@@ -70,22 +69,23 @@ def verify_password(plain: str, hashed: str | None) -> bool:
 
 
 def maybe_rehash_password(db: DbSession, user: models.User, plain: str) -> bool:
-    """Transparenter Hash-Upgrade nach einem *erfolgreichen* Verify.
+    """Transparent hash upgrade after a *successful* verify.
 
-    ``check_needs_rehash`` vergleicht die im Hash eingebetteten Parameter
-    (time/memory cost, Parallelität, Salz-/Hash-Länge) mit den aktuellen
-    Library-Defaults. Hebt argon2-cffi seine Defaults an, wandern Bestands-
-    Hashes so beim nächsten Login auf die neuen Kosten — ohne diesen Hook
-    blieben sie für immer auf den alten. Nur hier ist das Klartext-Passwort
-    legitim verfügbar. Gibt zurück, ob neu gehasht wurde."""
+    ``check_needs_rehash`` compares the parameters embedded in the hash
+    (time/memory cost, parallelism, salt/hash length) with the current library
+    defaults. When argon2-cffi raises its defaults, existing hashes move to the
+    new cost at the next login; without this hook they would keep the old one
+    forever. Only here is the plaintext password legitimately available.
+    Returns whether the password was rehashed.
+    """
     if user.password_hash is None:
         return False
     try:
         if not _hasher.check_needs_rehash(user.password_hash):
             return False
     except InvalidHash:
-        # Kaputtes Format hätte verify_password bereits abgelehnt; hier
-        # defensiv, damit der Login-Pfad nie an Housekeeping scheitert.
+        # verify_password would already have rejected a malformed hash; this is
+        # defensive, so housekeeping can never fail the login.
         return False
     user.password_hash = _hasher.hash(plain)
     db.commit()
@@ -93,27 +93,27 @@ def maybe_rehash_password(db: DbSession, user: models.User, plain: str) -> bool:
 
 
 def verify_password_dummy() -> None:
-    """Konstante-Zeit Argon2-Verify gegen einen Dummy-Hash. Wird beim
-    Login-Versuch gegen nicht existente User aufgerufen, damit der
-    Timing-Pfad gleich teuer ist wie der echte Verify."""
+    """Constant-time Argon2 verify against a dummy hash. Called for login
+    attempts against unknown users, so that path costs as much time as the real
+    verify."""
     try:
         _hasher.verify(_DUMMY_PASSWORD_HASH, "definitely-not-a-real-password")
     except (VerifyMismatchError, VerificationError, InvalidHash):
-        # Erwartet — der Dummy-Hash matched nie.
+        # Expected: the dummy hash never matches.
         pass
 
 
 # ---------------------------------------------------------------------
-# Session-Tokens
+# Session tokens
 # ---------------------------------------------------------------------
 
 
 def generate_session_token() -> tuple[str, str]:
-    """Erzeugt ein Session-Token. Gibt ``(plain, sha256_hex)`` zurück.
+    """Create a session token. Returns ``(plain, sha256_hex)``.
 
-    ``plain`` landet im HttpOnly-Cookie des Clients, ``sha256_hex`` in
-    der DB. Bei einem DB-Leak kann ein Angreifer das Klartext-Token
-    aus dem Hash nicht rekonstruieren (Pre-Image-Resistenz).
+    ``plain`` goes into the client's HttpOnly cookie, ``sha256_hex`` into the
+    database. After a database leak an attacker can't recover the plaintext
+    token from the hash (preimage resistance).
     """
     plain = secrets.token_urlsafe(32)  # 32 random bytes → 43 url-safe chars
     digest = hashlib.sha256(plain.encode("ascii")).hexdigest()
@@ -133,7 +133,7 @@ def constant_time_eq(a: str, b: str) -> bool:
 
 
 # ---------------------------------------------------------------------
-# Session-Lifetimes
+# Session lifetimes
 # ---------------------------------------------------------------------
 
 
@@ -153,9 +153,9 @@ SESSION_REMEMBER_DAYS = _env_int("SESSION_REMEMBER_DAYS", 30)
 SESSION_ABSOLUTE_DAYS = _env_int("SESSION_ABSOLUTE_DAYS", 7)
 SESSION_REMEMBER_ABSOLUTE_DAYS = _env_int("SESSION_REMEMBER_ABSOLUTE_DAYS", 90)
 
-# Schreib-Damper für Sliding-Refresh: erst nach ≥ 5 Minuten Inaktivität
-# wird ``last_seen_at`` neu gesetzt. Verhindert einen DB-Write pro
-# Request bei aktivem Tab.
+# Write damper for the sliding refresh: ``last_seen_at`` is only updated after
+# ≥ 5 minutes of inactivity. Avoids one database write per request while a tab
+# is active.
 REFRESH_GRACE_SECONDS = 5 * 60
 
 
@@ -196,8 +196,8 @@ def create_session(
     remember_me: bool,
     user_agent: str | None,
 ) -> tuple[models.Session, str]:
-    """Legt eine neue Session-Row an und gibt sie samt Klartext-Token
-    zurück. Aufrufer setzt den Cookie."""
+    """Create a session row and return it with the plaintext token. The caller
+    sets the cookie."""
     plain, digest = generate_session_token()
     now = _utcnow()
     session = models.Session(
@@ -218,9 +218,9 @@ def create_session(
 
 
 def get_session_by_token(db: DbSession, plain_token: str) -> models.Session | None:
-    """Lookup nach Cookie-Wert. Liefert nur gültige (nicht-abgelaufene)
-    Sessions; abgelaufene werden gleich beim Lookup verworfen, damit
-    sich die ``sessions``-Tabelle nicht stillschweigend aufbläht."""
+    """Look up a session by cookie value. Returns valid (unexpired) sessions
+    only; expired ones are dropped right here, so the ``sessions`` table
+    doesn't grow unnoticed."""
     if not plain_token:
         return None
     digest = hash_session_token(plain_token)
@@ -231,8 +231,8 @@ def get_session_by_token(db: DbSession, plain_token: str) -> models.Session | No
         return None
     now = _utcnow()
     if session.absolute_expires_at <= now or session.expires_at <= now:
-        # Räumen wir gleich auf, damit das nächste Lookup nichts findet
-        # und der nightly-Cleanup weniger zu tun hat.
+        # Clean up right away, so the next lookup finds nothing and the
+        # periodic cleanup has less to do.
         db.delete(session)
         db.commit()
         return None
@@ -240,10 +240,9 @@ def get_session_by_token(db: DbSession, plain_token: str) -> models.Session | No
 
 
 def refresh_session_if_needed(db: DbSession, session: models.Session) -> bool:
-    """Sliding-Refresh mit 5-Minuten-Damper, respektiert die absolute
-    Obergrenze. Gibt zurück, ob sich der ``expires_at``-Wert geändert
-    hat (so weiß der Caller, ob er einen neuen ``Set-Cookie`` schicken
-    muss)."""
+    """Sliding refresh with a 5-minute damper, bounded by the absolute expiry.
+    Returns whether ``expires_at`` changed, so the caller knows whether to send
+    a new ``Set-Cookie``."""
     now = _utcnow()
     if (now - session.last_seen_at).total_seconds() < REFRESH_GRACE_SECONDS:
         return False
@@ -274,9 +273,9 @@ def refresh_session_if_needed(db: DbSession, session: models.Session) -> bool:
 
 
 def list_user_sessions(db: DbSession, user_id: int) -> list[models.Session]:
-    """Alle (nicht abgelaufenen) Sessions eines Users, jüngste Aktivität
-    zuerst. Abgelaufene Rows blendet die Query aus statt sie zu löschen —
-    das Aufräumen bleibt beim gedämpften Cleanup bzw. beim Lookup."""
+    """All unexpired sessions of a user, most recent activity first. Expired
+    rows are filtered out, not deleted: that is left to the damped cleanup and
+    the lookup."""
     now = _utcnow()
     return list(
         db.scalars(
@@ -294,9 +293,9 @@ def list_user_sessions(db: DbSession, user_id: int) -> list[models.Session]:
 def get_user_session(
     db: DbSession, user_id: int, session_id: int
 ) -> models.Session | None:
-    """User-scoped Lookup einer einzelnen Session-Row (für den Self-Service-
-    Revoke). Fremde IDs liefern None — derselbe 404-Pfad wie eine unbekannte,
-    damit die Existenz fremder Sessions nicht leakt."""
+    """User-scoped lookup of a single session row (for self-service revoke).
+    Foreign ids return None, the same 404 path as an unknown one, so the
+    existence of other users' sessions doesn't leak."""
     session = db.get(models.Session, session_id)
     if session is None or session.user_id != user_id:
         return None
@@ -311,8 +310,8 @@ def revoke_session(db: DbSession, session: models.Session) -> None:
 def revoke_all_user_sessions(
     db: DbSession, user_id: int, *, except_id: int | None = None
 ) -> int:
-    """Löscht alle Sessions eines Users. Wird bei Passwort-Change und
-    Admin-Aktionen (Deaktivieren, Passwort-Reset, Löschen) aufgerufen."""
+    """Delete all sessions of a user. Called on password change and on admin
+    actions (deactivate, password reset, delete)."""
     stmt = delete(models.Session).where(models.Session.user_id == user_id)
     if except_id is not None:
         stmt = stmt.where(models.Session.id != except_id)
@@ -322,7 +321,7 @@ def revoke_all_user_sessions(
 
 
 def cleanup_expired_sessions(db: DbSession) -> int:
-    """Entfernt abgelaufene Sessions. Best-Effort, fehlerlos."""
+    """Delete expired sessions. Best-effort housekeeping."""
     now = _utcnow()
     result = db.execute(delete(models.Session).where(models.Session.expires_at <= now))
     db.commit()
@@ -355,7 +354,7 @@ def maybe_cleanup_expired_sessions(db: DbSession) -> int:
 
 
 # ---------------------------------------------------------------------
-# Brute-Force-Backoff
+# Brute-force backoff
 # ---------------------------------------------------------------------
 
 # Brute-force backoff knobs (LOCKOUT_THRESHOLD / LOCKOUT_MAX_SECONDS) live in
@@ -363,8 +362,8 @@ def maybe_cleanup_expired_sessions(db: DbSession) -> int:
 
 
 def current_lockout_seconds(user: models.User) -> int | None:
-    """Wie viele Sekunden ist der Login für diesen User noch geblockt?
-    ``None`` wenn nicht gesperrt, sonst Restzeit in Sekunden (≥ 1)."""
+    """Seconds the login stays blocked for this user. ``None`` if not locked,
+    otherwise the time left in seconds (≥ 1)."""
     if user.lockout_until is None:
         return None
     remaining = (user.lockout_until - _utcnow()).total_seconds()
@@ -374,13 +373,12 @@ def current_lockout_seconds(user: models.User) -> int | None:
 
 
 def record_failed_login(db: DbSession, user: models.User) -> int | None:
-    """Erhöht den Fehlversuchs-Counter und setzt ggf. einen neuen
-    Lockout. Gibt die Lockout-Sekunden zurück, falls jetzt eine Sperre
-    aktiv ist, sonst ``None``."""
+    """Increase the failure counter and set a new lockout if due. Returns the
+    lockout in seconds if one is active now, otherwise ``None``."""
     user.failed_login_count = (user.failed_login_count or 0) + 1
     n = user.failed_login_count
     if n >= LOCKOUT_THRESHOLD:
-        # Exponentielles Backoff: 5 → 1s, 6 → 2s, … 11+ → 60s cap.
+        # Exponential backoff: 5 → 1s, 6 → 2s, … 11+ → 60s cap.
         seconds = min(LOCKOUT_MAX_SECONDS, 2 ** (n - LOCKOUT_THRESHOLD))
         user.lockout_until = _utcnow() + timedelta(seconds=seconds)
         db.commit()

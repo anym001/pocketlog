@@ -7,8 +7,6 @@
 // API stores no aggregate. Name/icon/color are inherited from the category
 // (1:1). Budget list + edit-modal draft live in appState.budgets (state.js).
 
-const BUDGET_FREQUENCIES = ['monthly', 'quarterly', 'yearly'];
-
 async function loadBudgets({ cached } = {}) {
   // Instant start: the last synced copy, or nothing (state stays as it is).
   if (cached) {
@@ -34,6 +32,9 @@ function _budgetPeriodLabel(frequency, year, month) {
   return `${name} ${year}`;
 }
 
+// From here on a running budget reads as "nearly used up".
+const BUDGET_NEAR_PCT = 80;
+
 async function renderBudgetsView() {
   const el = document.getElementById('budgetsViewList');
   if (!el) return;
@@ -58,41 +59,57 @@ async function renderBudgetsView() {
   // draws the cards; this one would show the old periods under the new month.
   if (appState.view.year !== year || appState.view.month !== month) return;
   const cats = appState.ledger.categories;
-  const sorted = [...appState.budgets.list].sort((a, b) => {
-    const ca = cats.find((c) => c.id === a.category_id);
-    const cb = cats.find((c) => c.id === b.category_id);
-    return (ca ? ca.name : '').localeCompare(cb ? cb.name : '', _locale(), {
-      sensitivity: 'base',
-    });
+  const today = _todayIso();
+  const cards = appState.budgets.list.map((b) => {
+    const cat = cats.find((c) => c.id === b.category_id) || {
+      name: '',
+      icon: 'wallet',
+      color: '#9e9b96',
+    };
+    const period = _budgetPeriod(b.frequency, year, month);
+    const u = _budgetUsage(b, pool, period.from, period.to);
+    // A warning is for a budget that can still be kept: not for past periods.
+    const near = !u.over && u.rawPct >= BUDGET_NEAR_PCT && period.to >= today;
+    return { b, cat, u, near, rank: u.over ? 0 : near ? 1 : 2 };
   });
-  el.innerHTML = sorted
-    .map((b) => {
-      const cat = cats.find((c) => c.id === b.category_id) || {
-        name: '',
-        icon: 'wallet',
-        color: '#9e9b96',
-      };
-      const period = _budgetPeriod(b.frequency, year, month);
-      const u = _budgetUsage(b, pool, period.from, period.to);
+  // What needs attention comes first, the fullest on top; the rest by name.
+  cards.sort(
+    (x, y) =>
+      x.rank - y.rank ||
+      (x.rank < 2 ? y.u.rawPct - x.u.rawPct : 0) ||
+      x.cat.name.localeCompare(y.cat.name, _locale(), { sensitivity: 'base' }),
+  );
+  el.innerHTML = cards
+    .map(({ b, cat, u, near }) => {
       const pctLabel = Math.round(u.rawPct) + '%';
-      const overClass = u.over ? ' over' : '';
+      const stateClass = u.over ? ' over' : near ? ' near' : '';
       const primary = _escText(
         tr('budget.spentOf', {
           spent: fmtCurrency(u.spentCents / 100),
           limit: fmtCurrency(u.limitCents / 100),
         }),
       );
-      const sub = u.over
-        ? _escText(tr('budget.overBy', { amount: fmtCurrency(-u.remainingCents / 100) }))
-        : _escText(tr('budget.remaining', { amount: fmtCurrency(u.remainingCents / 100) }));
+      const sub = _escText(
+        tr(u.over ? 'budget.overBy' : near ? 'budget.remainingNear' : 'budget.remaining', {
+          amount: fmtCurrency(Math.abs(u.remainingCents) / 100),
+        }),
+      );
       const periodLabel = _escText(_budgetPeriodLabel(b.frequency, year, month));
-      return `<div class="goal-card budget-card${overClass}" role="button" tabindex="0"
+      return `<div class="goal-card budget-card${stateClass}" role="button" tabindex="0"
               aria-label="${_escAttr(tr('budget.editAria', { name: cat.name }))}"
               data-action="openBudgetModal" data-args="[${b.id}]">
               <div class="goal-card-head">
                 <span class="goal-card-icon" style="--cat-color:${cat.color}">${catIconSvg(cat.icon)}</span>
-                <span class="goal-card-name">${_escText(cat.name)}</span>
-                <span class="budget-card-period">${periodLabel}</span>
+                <span class="budget-card-title">
+                  <span class="goal-card-name">${_escText(cat.name)}</span>
+                  <span class="budget-card-period">${periodLabel}</span>
+                </span>
+                <button
+                  type="button"
+                  class="cat-view-list"
+                  aria-label="${_escAttr(tr('categories.viewTxAria', { name: cat.name }))}"
+                  data-action="showTransactionsForBudget" data-args="[${b.id}]" data-stop
+                ><svg class="ui-icon" aria-hidden="true"><use href="#icon-receipt"/></svg></button>
               </div>
               <div class="goal-progress-track"><div class="goal-progress-fill" style="width:${u.pct}%"></div></div>
               <div class="goal-card-meta">
@@ -102,6 +119,21 @@ async function renderBudgetsView() {
             </div>`;
     })
     .join('');
+}
+
+// The bookings behind a budget's bar: its category over its current period.
+async function showTransactionsForBudget(id) {
+  const b = appState.budgets.list.find((x) => x.id === id);
+  if (!b) return;
+  const { year, month } = appState.view;
+  await openDrillDown({
+    categoryId: b.category_id,
+    scope: {
+      ..._budgetPeriod(b.frequency, year, month),
+      label: _budgetPeriodLabel(b.frequency, year, month),
+    },
+    exitTo: 'budgets',
+  });
 }
 
 function _budgetAmountValue(id) {
@@ -151,10 +183,13 @@ function openBudgetModal(id) {
     title.textContent = tr('budget.newTitle');
     deleteBtn.style.display = 'none';
   }
-  openModalShell('budget', 'budgetModalOverlay', 'budgetEditAmount');
+  openModalShell('budget', 'budgetModalOverlay', 'budgetEditAmount', () =>
+    catChooserValue('budget'),
+  );
 }
 
-function closeBudgetModal() {
+async function closeBudgetModal({ force = false } = {}) {
+  if (!force && formIsDirty('budget') && !(await confirmDiscard())) return;
   appState.budgets.editingId = null;
   closeModalShell('budget', 'budgetModalOverlay');
 }
@@ -163,18 +198,11 @@ async function saveBudgetEdit() {
   const categoryId = catChooserValue('budget');
   const amount = _budgetAmountValue('budgetEditAmount');
   const frequency = document.getElementById('budgetEditFrequency').value;
-  if (!Number.isInteger(categoryId)) {
-    toast(tr('budget.needCategory'), 'error');
-    return;
-  }
-  if (Number.isNaN(amount) || amount <= 0) {
-    toast(tr('budget.invalidAmount'), 'error');
-    return;
-  }
-  if (BUDGET_FREQUENCIES.indexOf(frequency) === -1) {
-    toast(tr('budget.invalidAmount'), 'error');
-    return;
-  }
+  const invalid = showFieldErrors('budgetModalOverlay', [
+    !Number.isInteger(categoryId) && ['budgetCatSearch', tr('tx.errCategory')],
+    !(amount > 0) && ['budgetEditAmount', tr('budget.invalidAmount')],
+  ]);
+  if (invalid) return;
   const payload = {
     category_id: categoryId,
     amount: amount.toFixed(2),
@@ -185,7 +213,7 @@ async function saveBudgetEdit() {
     const result = editId
       ? await api('PUT', `/budgets/${editId}`, payload)
       : await api('POST', '/budgets', payload);
-    closeBudgetModal();
+    await closeBudgetModal({ force: true });
     if (
       _handleQueuedWrite(result, () =>
         _applyBudgetLocally(editId ? 'PUT' : 'POST', editId, payload),
@@ -196,11 +224,11 @@ async function saveBudgetEdit() {
     if (appState.nav.activePanel === 'budgets') await renderBudgetsView();
   } catch (e) {
     if (e.message && e.message.includes('409')) {
-      toast(tr('budget.categoryTaken'), 'error');
+      showFieldErrors('budgetModalOverlay', [['budgetCatSearch', tr('budget.categoryTaken')]]);
     } else if (e.message && e.message.includes('422')) {
-      toast(tr('budget.invalidAmount'), 'error');
+      showFieldErrors('budgetModalOverlay', [['budgetEditAmount', tr('budget.invalidAmount')]]);
     } else {
-      toast(tr('tx.saveFailed') + e.message, 'error');
+      toastWriteError(e, 'budget.saveFailed');
     }
   }
 }
@@ -233,11 +261,11 @@ async function deleteBudgetEdit() {
   const editId = appState.budgets.editingId;
   try {
     const result = await api('DELETE', `/budgets/${editId}`);
-    closeBudgetModal();
+    await closeBudgetModal({ force: true });
     if (_handleQueuedWrite(result, () => _applyBudgetLocally('DELETE', editId))) return;
     await loadBudgets();
     if (appState.nav.activePanel === 'budgets') await renderBudgetsView();
   } catch (e) {
-    toast(tr('tx.deleteFailed') + e.message, 'error');
+    toastWriteError(e, 'budget.deleteFailed');
   }
 }

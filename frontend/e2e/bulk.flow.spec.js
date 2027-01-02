@@ -70,9 +70,9 @@ test('report drill-down: bottom bar visible, bulk selection bar works, exit retu
   );
   expect(catId, 'test category must exist in appState before drill-down').toBeTruthy();
 
-  // drillDownCategory is async (fetches the report range's transactions);
+  // drillDown is async (fetches the report range's transactions);
   // evaluate awaits the returned Promise.
-  await page.evaluate((id) => window.drillDownCategory(id), catId);
+  await page.evaluate((id) => window.drillDown({ kind: 'category', catId: id }), catId);
 
   // 1. Search panel active; the drilled-in transaction is visible.
   await expect(page.locator('#panel-search')).toHaveClass(/active/);

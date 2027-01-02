@@ -6,7 +6,14 @@
 // booking, deactivation sticks, and deleting the rule leaves the
 // materialized transactions intact (source_rule_id → NULL).
 const { test, expect } = require('@playwright/test');
-const { loginViaApi, bootIntoApp, expectNoRawKeys, gotoPanel, modalSettled } = require('./helpers');
+const {
+  loginViaApi,
+  bootIntoApp,
+  expectNoRawKeys,
+  gotoPanel,
+  modalSettled,
+  pickAnyCategory,
+} = require('./helpers');
 
 const RUN = Date.now();
 const RULE_NAME = `FlowRule ${RUN}`;
@@ -22,11 +29,12 @@ test('rule materializes, skip-next advances, delete keeps bookings', async ({ pa
   await bootIntoApp(page);
 
   // --- Create a monthly rule via the modal (defaults: type=out, monthly,
-  //     start=today, first category, unlimited) ---
+  //     start=today, unlimited) ---
   await page.evaluate(() => window.openRecurringModal());
   await expect(page.locator('#recurringModalOverlay')).toHaveClass(/open/);
   await page.fill('#recEditName', RULE_NAME);
   await page.fill('#recEditAmount', '9,99');
+  await pickAnyCategory(page, 'recurring');
   await page.fill('#recEditDescription', RULE_DESC);
   await page.evaluate(() => window.saveRecurringEdit());
   await expect(page.locator('#recurringModalOverlay')).not.toHaveClass(/open/);

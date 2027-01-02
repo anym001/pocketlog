@@ -164,6 +164,10 @@ class GoalBase(BaseModel):
     # 'save_up' counts contributions up to target_amount; 'pay_down'
     # counts repayments down from initial_amount toward target_amount.
     direction: Literal["save_up", "pay_down"]
+    # Which bookings count toward it. Optional so that clients unaware of the
+    # field keep working: crud fills in the stored value, or 'in'. A debt is
+    # always paid down by expenses.
+    counted_type: Literal["in", "out"] | None = None
     # The single category whose transactions feed this goal (1:1 per user).
     category_id: int
     # Baseline anchor: for pay_down the starting debt; for save_up the
@@ -183,6 +187,8 @@ class GoalBase(BaseModel):
     @model_validator(mode="after")
     def _check_amounts(self) -> "GoalBase":
         _check_goal_amounts(self.direction, self.initial_amount, self.target_amount)
+        if self.direction == "pay_down":
+            self.counted_type = "out"
         return self
 
 
@@ -457,7 +463,7 @@ class RecurringRuleOut(RecurringRuleBase):
     id: int
     # Cached cursor; null when the rule has terminated (end_date passed
     # or max_occurrences hit). The frontend uses this to label the
-    # "Nächste Buchung" row and to disable the skip-next button.
+    # "next booking" row and to disable the skip-next button.
     next_occurrence_date: date_type | None = None
     occurrences_count: int = 0
     skips: list[date_type] = Field(default_factory=list)
@@ -642,6 +648,8 @@ class BackupTransaction(BaseModel):
 class BackupGoal(BaseModel):
     name: NameStr = Field(min_length=1, max_length=100)
     direction: Literal["save_up", "pay_down"]
+    # Absent in backups from before the field existed.
+    counted_type: Literal["in", "out"] = "in"
     category: NameStr = Field(min_length=1, max_length=100)
     initial_amount: Decimal = Field(
         ge=0, max_digits=12, decimal_places=2, default=Decimal("0")
@@ -654,6 +662,8 @@ class BackupGoal(BaseModel):
     @model_validator(mode="after")
     def _check_amounts(self) -> "BackupGoal":
         _check_goal_amounts(self.direction, self.initial_amount, self.target_amount)
+        if self.direction == "pay_down":
+            self.counted_type = "out"
         return self
 
 
@@ -790,20 +800,20 @@ class ApiKeyCreateResponse(BaseModel):
 
 
 # -------- Auth --------
-# Passwort-Policy: 12 Zeichen Mindestlänge plus vier Zeichenklassen
-# (Groß/Klein/Zahl/Sonderzeichen). NIST 800-63B erlaubt es, Komplexität
-# wegzulassen, aber Org-/Audit-Anforderungen verlangen sie häufig —
-# wir setzen sie deshalb explizit durch. Max 128 ist DoS-Schutz: ein
-# 10-MB-„Passwort" würde sonst den Argon2-Worker blockieren.
+# -------- Auth --------
+# Password policy: at least 12 characters plus four character classes (upper
+# case, lower case, digit, special character). NIST 800-63B allows leaving
+# complexity out, but organisation and audit rules often ask for it, so it is
+# enforced explicitly. The maximum of 128 is DoS protection: a 10 MB "password"
+# would otherwise block the Argon2 worker.
 MIN_PASSWORD_LENGTH = 12
 MAX_PASSWORD_LENGTH = 128
 
 
 def password_missing_classes(value: str) -> list[str]:
     """Stable machine codes for the character classes a password lacks.
-    Unicode-aware via ``str.is*`` — „Ä", „ß", „é" zählen als Buchstaben
-    (nicht Sonderzeichen), damit deutsche Eingaben nicht unter die
-    Sonderzeichen-Pflicht fallen."""
+    Unicode-aware via ``str.is*``: "Ä", "ß" and "é" count as letters, not as
+    special characters, so they don't satisfy the special-character rule."""
     missing: list[str] = []
     if not any(c.isupper() for c in value):
         missing.append("upper")
@@ -817,12 +827,11 @@ def password_missing_classes(value: str) -> list[str]:
 
 
 def validate_password_complexity(value: str) -> str:
-    """Erzwingt je mindestens einen Groß-/Kleinbuchstaben, eine Ziffer und
-    ein Sonderzeichen. Wirft einen ``PydanticCustomError`` mit stabilem Code
-    ``password_complexity`` und den fehlenden Klassen-Codes im Kontext, damit
-    das Frontend die 422-Antwort übersetzen kann (keine deutsche Prosa über
-    die API). Die Recovery-CLI gibt operator-facing einen eigenen englischen
-    Hinweis aus."""
+    """Require at least one upper-case letter, one lower-case letter, one digit
+    and one special character. Raises a ``PydanticCustomError`` with the stable
+    code ``password_complexity`` and the missing class codes in its context, so
+    the frontend can translate the 422 response (no prose for users over the
+    API). The recovery CLI prints its own hint for the operator."""
     missing = password_missing_classes(value)
     if missing:
         raise PydanticCustomError(
@@ -833,19 +842,18 @@ def validate_password_complexity(value: str) -> str:
     return value
 
 
-# Wiederverwendbarer Annotated-Typ für jedes „neue" Passwort
-# (Setup, Change, Admin-Create, Admin-Reset). Login/Current-Password
-# laufen bewusst NICHT durch die Policy: dort soll der Server keinen
-# Hinweis geben, was am Input formal falsch war.
+# Reusable annotated type for every "new" password (setup, change, admin
+# create, admin reset). Login and current password deliberately do NOT go
+# through the policy: the server should give no hint about what was formally
+# wrong with the input.
 NewPassword = Annotated[
     str,
     Field(min_length=MIN_PASSWORD_LENGTH, max_length=MAX_PASSWORD_LENGTH),
     AfterValidator(validate_password_complexity),
 ]
 
-# Username-Allowlist. Slug-Form, ASCII-only — gleiche Bounds wie früher
-# der Authentik-Header, sodass migrierte Bestandsuser nicht plötzlich
-# einen ungültigen Username haben.
+# Username allowlist. Slug form, ASCII only, with the same bounds as the former
+# Authentik header, so migrated users don't suddenly have an invalid username.
 _USERNAME_RE = re.compile(r"^[A-Za-z0-9._@+\-]{1,150}$")
 
 
@@ -857,11 +865,10 @@ def _validate_username(value: str) -> str:
 
 
 class SetupRequest(BaseModel):
-    """Setup-Modus: legt den ersten Admin an oder vergibt das Passwort
-    für den migrationsbedingt promotionierten Admin. Bei Bestandsuser
-    ignoriert das Backend den Username und nimmt den im DB hinterlegten
-    Wert — die Validierung läuft aber, damit ein leerer Wert nicht
-    durchrutscht."""
+    """Setup mode: creates the first admin, or sets the password for the admin
+    promoted by the migration. For an existing user the backend ignores the
+    username and takes the one stored in the database; validation still runs,
+    so an empty value can't slip through."""
 
     username: str = Field(min_length=1, max_length=150)
     password: NewPassword
@@ -885,10 +892,9 @@ class SetupStatus(BaseModel):
 
 
 class LoginRequest(BaseModel):
-    # Username wird hier bewusst nicht regex-validiert — wir wollen
-    # malformed Inputs ebenfalls mit dem generischen "invalid
-    # credentials"-Pfad beantworten, damit das Backend kein Signal
-    # leakt, welches Feld bemängelt wurde.
+    # Deliberately no regex validation of the username here: malformed input
+    # should get the generic "invalid credentials" answer too, so the backend
+    # doesn't reveal which field was the problem.
     username: str = Field(min_length=1, max_length=150)
     password: str = Field(min_length=1, max_length=MAX_PASSWORD_LENGTH)
     remember_me: bool = False

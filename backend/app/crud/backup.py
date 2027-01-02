@@ -78,6 +78,7 @@ def export_backup(
             schemas.BackupGoal(
                 name=g.name,
                 direction=g.direction,
+                counted_type=g.counted_type,
                 category=cat_names[g.category_id],
                 initial_amount=g.initial_amount,
                 target_amount=g.target_amount,
@@ -248,6 +249,7 @@ def restore_backup(
                 user_id=user_id,
                 name=bg.name,
                 direction=bg.direction,
+                counted_type=bg.counted_type,
                 category_id=_category(bg.category).id,
                 initial_amount=bg.initial_amount,
                 target_amount=bg.target_amount,

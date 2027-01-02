@@ -63,6 +63,38 @@ test('budget usage, category conflicts and delete protection', async ({ page }) 
   await gotoPanel(page, 'budgets');
   await expect(card).toContainText('25%');
 
+  // --- From 80 % the card warns in words and moves up; over the limit it
+  //     leads the list. Its receipt button lists the period's bookings. ---
+  const setLimit = (amount) =>
+    page.evaluate(
+      async ([name, value]) => {
+        const cat = appState.ledger.categories.find((c) => c.name === name);
+        const b = appState.budgets.list.find((x) => x.category_id === cat.id);
+        await api('PUT', `/budgets/${b.id}`, {
+          category_id: cat.id,
+          amount: value,
+          frequency: 'monthly',
+        });
+        await loadBudgets();
+        await renderBudgetsView();
+      },
+      [CAT, amount],
+    );
+  await setLimit('30.00');
+  await expect(card).toHaveClass(/near/);
+  await setLimit('0.10');
+  await expect(card).toHaveClass(/over/);
+  await expect(page.locator('#budgetsViewList .budget-card').first()).toContainText(CAT);
+  await setLimit('100.00');
+
+  await card.locator('.cat-view-list').click();
+  await expect(page.locator('#budgetModalOverlay')).not.toHaveClass(/open/);
+  await expect(page.locator('#searchResultsList .transaction')).toHaveCount(1);
+  await expect(page.locator('#searchResultsList')).toContainText(TX_DESC);
+  await expect(page.locator('#searchScope')).toBeVisible();
+  await page.click('.fab'); // ✕ returns to the budgets
+  await expect(page.locator('#panel-budgets')).toHaveClass(/active/);
+
   // --- 1:1 contract, enforced before the user can act on it: a fresh create
   //     picker no longer lists the category that already carries a budget, so
   //     the conflict cannot be built in the first place. The 409 behind it

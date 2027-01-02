@@ -1,7 +1,7 @@
-"""Passwort-Policy: 12 Zeichen + Großbuchstabe + Kleinbuchstabe + Zahl +
-Sonderzeichen. Greift auf jedem „neuen" Passwort (Setup, Self-Change,
-Admin-Create, Admin-Reset) — Login-Passwort bleibt absichtlich ungeprüft,
-damit das Backend keinen Hinweis leakt, was am Input formal falsch war."""
+"""Password policy: 12 characters + upper case + lower case + digit + special
+character. Applies to every "new" password (setup, self change, admin create,
+admin reset). The login password stays unchecked on purpose, so the backend
+doesn't leak what was formally wrong with the input."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ from .conftest import TEST_PASSWORD
     [
         "Valid-password-2026",  # Standard-Happy-Case
         "MixedCase123!",  # genau die vier Klassen
-        "Pässwörter-für-2026",  # Umlaute zählen als Buchstaben, ß auch
+        "Pässwörter-für-2026",  # umlauts count as letters, so does ß
         "AaaaaaaaaaaaaaaA1!",  # exakt 12+ inkl. doppelter Buchstabenklassen
     ],
 )
@@ -51,8 +51,8 @@ def test_validate_password_complexity_rejects_missing_class(value, missing):
 
 
 def test_validate_password_complexity_lists_all_missing_classes():
-    """Wenn mehrere Klassen fehlen, nennt der Kontext alle Klassen-Codes —
-    das Frontend kann daraus die passende Meldung bauen."""
+    """If several classes are missing, the context names all class codes, so
+    the frontend can build the matching message."""
     with pytest.raises(PydanticCustomError) as exc:
         schemas.validate_password_complexity("abcdefghijkl")
     msg = str(exc.value)
@@ -73,10 +73,9 @@ def test_setup_request_rejects_password_without_uppercase():
 
 
 def test_setup_request_rejects_password_too_short_with_clear_error():
-    """Zu kurz hat Vorrang vor der Klassen-Prüfung — Pydantic prüft
-    ``Field(min_length=...)`` zuerst. Nicht super wichtig, aber wir
-    pinnen das Verhalten, damit zukünftige Refactors es nicht unbemerkt
-    drehen."""
+    """Too short takes precedence over the class check: Pydantic checks
+    ``Field(min_length=...)`` first. Not very important, but pinned so a future
+    refactor doesn't flip it unnoticed."""
     with pytest.raises(ValidationError) as exc:
         schemas.SetupRequest(username="ok", password="Ab1!")
     assert "12" in str(exc.value) or "short" in str(exc.value).lower()
@@ -86,7 +85,7 @@ def test_change_password_request_enforces_policy_on_new_password():
     with pytest.raises(ValidationError):
         schemas.ChangePasswordRequest(
             current_password=TEST_PASSWORD,
-            new_password="missing-special-class-1234",  # kein Großbuchstabe
+            new_password="missing-special-class-1234",  # no upper-case letter
         )
 
 
@@ -100,15 +99,15 @@ def test_admin_password_reset_enforces_policy():
         schemas.AdminPasswordReset(new_password="too-simple-pw-1234")
 
 
-# ── HTTP-Endpoint sieht das auch ──────────────────────────────────────────
+# ── The HTTP endpoint enforces it too ─────────────────────────────────────
 
 
 def test_setup_endpoint_returns_422_on_weak_password(app, db_session):
-    """Defense-in-Depth: der Pydantic-Validator stoppt schwache Passwörter
-    bereits am Wire — das Backend bekommt sie gar nicht erst zu sehen."""
+    """Defense in depth: the Pydantic validator stops weak passwords at the
+    wire; the backend never gets to see them."""
     from app import models
 
-    # Setup-Modus aktivieren — alle User löschen.
+    # Enable setup mode: delete all users.
     db_session.query(models.User).delete()
     db_session.commit()
 

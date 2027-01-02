@@ -46,9 +46,8 @@ def get_oldest_user(db: Session) -> models.User | None:
 
 
 def get_pending_admin(db: Session) -> models.User | None:
-    """Liefert den Admin, der noch sein Passwort vergeben muss (z. B.
-    nach der Migration). ``None`` wenn jeder Admin schon einen Hash
-    hat oder gar kein Admin existiert."""
+    """Return the admin who still has to set a password (e.g. after the
+    migration). ``None`` if every admin has a hash or there is no admin."""
     return db.scalar(
         select(models.User)
         .where(models.User.is_admin == True)  # noqa: E712
@@ -68,12 +67,11 @@ def create_user(
     locale: str = DEFAULT_LOCALE,
     currency: str = DEFAULT_CURRENCY,
 ) -> models.User:
-    """Legt einen neuen User samt Standard-Kategorien an. ``locale``
-    bestimmt über das Primär-Subtag, in welcher Sprache die Default-
-    Kategorien geseedet werden, und wird zusammen mit ``currency`` als
-    initiale Settings-Zeile abgelegt (Admin-angelegte User erben so die
-    Präferenzen des Admins). Wirft ``IntegrityError`` bei Username-
-    Kollision."""
+    """Create a user with the default categories. The primary subtag of
+    ``locale`` decides which language the default categories are seeded in.
+    ``locale`` and ``currency`` are stored as the initial settings row, so
+    users created by an admin inherit the admin's preferences. Raises
+    ``IntegrityError`` on a username collision."""
     user = models.User(
         username=username,
         password_hash=auth.hash_password(password),
@@ -99,10 +97,9 @@ def create_user(
 def set_user_password(
     db: Session, user: models.User, new_password: str, *, force_change: bool
 ) -> None:
-    """Setzt ein neues Passwort und resettet den Brute-Force-State.
-    ``force_change=True`` markiert den User für die Force-PW-View
-    (Admin-Reset), ``False`` löst das Flag (normaler Self-Service-
-    Change)."""
+    """Set a new password and reset the brute-force state.
+    ``force_change=True`` flags the user for the forced password change (admin
+    reset), ``False`` clears the flag (regular self-service change)."""
     user.password_hash = auth.hash_password(new_password)
     user.force_change_password = force_change
     user.failed_login_count = 0
@@ -118,9 +115,9 @@ def deactivate_user(db: Session, user: models.User) -> None:
 
 def activate_user(db: Session, user: models.User) -> None:
     user.is_active = True
-    # Brute-Force-State mit clearen: ein gesperrter, dann deaktivierter
-    # User würde sonst nach dem Reaktivieren in einen ererbten Lockout
-    # laufen, ohne dass ein Login-Versuch noch passt.
+    # Clear the brute-force state too: a user who was locked out and then
+    # deactivated would otherwise run into an inherited lockout after
+    # reactivation, before any login attempt.
     user.failed_login_count = 0
     user.lockout_until = None
     db.commit()

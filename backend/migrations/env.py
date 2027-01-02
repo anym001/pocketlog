@@ -6,11 +6,12 @@ from sqlalchemy import engine_from_config, pool
 
 from app.database import Base, DATABASE_URL
 from app.logging_config import attach_migration_file_handler, install_short_logger_names
-from app import models  # noqa: F401  (Modelle für autogenerate registrieren)
+from app import models  # noqa: F401  (registers the models for autogenerate)
 
 config = context.config
-# ConfigParser interpretiert '%' als Interpolation. Passwörter mit Sonderzeichen
-# werden via quote_plus zu %XX url-encoded — hier escapen, sonst ValueError.
+# ConfigParser treats '%' as interpolation. Special characters in passwords are
+# url-encoded to %XX by quote_plus: escape them here, or it raises a
+# ValueError.
 config.set_main_option("sqlalchemy.url", DATABASE_URL.replace("%", "%%"))
 
 if config.config_file_name is not None:

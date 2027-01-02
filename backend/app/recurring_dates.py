@@ -97,6 +97,32 @@ def first_occurrence_on_or_after(
     return candidate
 
 
+def next_scheduled_on_or_after(
+    rule: models.RecurringRule, floor: date_type, handled: set[date_type]
+) -> date_type | None:
+    """First occurrence on/after ``floor`` *in the rule's own rhythm*.
+
+    Used when a rule is edited: the schedule is walked from
+    ``rule.start_date`` so a yearly rule stays in its month and "every 3
+    months" keeps its phase. ``first_occurrence_on_or_after`` alone would
+    re-anchor the rhythm on ``floor`` and book the rule early. Dates in
+    ``handled`` (skipped, or already booked) are stepped over.
+    """
+    from datetime import timedelta
+
+    cursor = first_occurrence_on_or_after(rule, rule.start_date)
+    if cursor is not None and cursor < floor and rule.frequency in ("daily", "weekly"):
+        # Fixed-length steps: jump close to the floor instead of walking
+        # every day since the start date.
+        step = max(1, rule.interval or 1) * (7 if rule.frequency == "weekly" else 1)
+        cursor += timedelta(days=(floor - cursor).days // step * step)
+        if _terminated_by_date(rule, cursor):
+            return None
+    while cursor is not None and (cursor < floor or cursor in handled):
+        cursor = next_occurrence(rule, cursor)
+    return cursor
+
+
 def _frequency_step_months(frequency: str) -> int:
     if frequency == "monthly":
         return 1
@@ -201,5 +227,6 @@ __all__ = [
     "_clamp_day",
     "first_occurrence_on_or_after",
     "next_occurrence",
+    "next_scheduled_on_or_after",
     "occurrences_until",
 ]

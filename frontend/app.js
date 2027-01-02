@@ -89,7 +89,7 @@ async function submitLogin() {
       const secs = data.retry_after || 1;
       _setAuthError(
         'loginError',
-        `Zu viele Versuche. Warte ${secs} Sekunden und versuche es erneut.`,
+        tr(secs === 1 ? 'auth.tooManyAttemptsOne' : 'auth.tooManyAttempts', { n: secs }),
       );
       return;
     }
@@ -472,7 +472,8 @@ async function _loadBootData(me, { fromCache } = {}) {
   } else {
     showPanel(loadDefaultView(), { keepDrawer: true });
   }
-  updateSyncBadge();
+  // Shows what is still waiting from an earlier visit, then sends it.
+  updateSyncBadge().then(syncWaitingWrites);
   updateFailedNotice();
   reconcileSettingsFromServer();
   // Toast the "N transactions auto-added" notice once per session if

@@ -369,6 +369,9 @@ const CAT_CHOOSER_HITS = 12; // cap while a query narrows things down
 // small so a modal never flashes every category before the cap lands.
 const CAT_CHOOSER_BLIND_CAP = 5;
 
+// `preselect`: a new form starts on the likeliest category. Only for goals and
+// budgets, where it seeds a form filled in rarely. A booking, a rule and the
+// bulk change start empty: a wrong guess there is saved without a word.
 const CAT_CHOOSERS = {
   transaction: {
     input: 'catSearch',
@@ -390,8 +393,9 @@ const CAT_CHOOSERS = {
     hint: 'goalCatSuggestionsHint',
     // A savings goal fills up from income, a debt tracker is paid down by
     // expenses — so the goal's direction picks the side to rank by.
-    type: () => (document.getElementById('goalEditDirection')?.value === 'pay_down' ? 'out' : 'in'),
+    type: () => goalCountedType(),
     taken: () => _goalTakenCategoryIds(appState.goals.editingId),
+    preselect: true,
     // The new-goal form names itself after the chosen category for as long as
     // the name is still its own suggestion.
     onSelect: () => _syncGoalNameToCategory(),
@@ -403,6 +407,7 @@ const CAT_CHOOSERS = {
     // A budget caps spending, always.
     type: () => 'out',
     taken: () => _budgetTakenCategoryIds(appState.budgets.editingId),
+    preselect: true,
   },
   bulk: {
     input: 'bulkCatSearch',
@@ -597,6 +602,7 @@ function selectCatChooser(ctx, id) {
   const view = appState.catChooser[ctx];
   view.selectedId = Number(id);
   view.auto = false; // a deliberate choice; the type no longer overrides it
+  setFieldError(CAT_CHOOSERS[ctx].input, '');
   const row = document.getElementById(CAT_CHOOSERS[ctx].row);
   if (!row) return;
   row.querySelectorAll('[data-cat-choice]').forEach((el) => {
@@ -649,9 +655,8 @@ function createCategoryFromChooser(ctx, raw) {
 }
 
 // Fill a chooser for a form that is opening. `selectedId` null means "no
-// choice yet" — the ranking then puts the most likely category first and
-// preselects it, which beats the alphabetically first one the <select> used
-// to land on.
+// choice yet": the ranking puts the likeliest categories on the row, and only
+// a chooser with `preselect` also picks the first of them.
 function resetCatChooser(ctx, selectedId) {
   const view = appState.catChooser[ctx];
   view.query = '';
@@ -660,8 +665,14 @@ function resetCatChooser(ctx, selectedId) {
   view.selectedId = selectedId != null ? Number(selectedId) : null;
   view.auto = selectedId == null;
   _rebuildCatChooser(ctx);
-  if (view.selectedId == null && view.shown.length) view.selectedId = view.shown[0].id;
+  _preselectCategory(ctx);
   renderCatChooser(ctx);
+}
+
+function _preselectCategory(ctx) {
+  const view = appState.catChooser[ctx];
+  if (!CAT_CHOOSERS[ctx].preselect || !view.auto || !view.shown.length) return;
+  view.selectedId = view.shown[0].id;
 }
 
 // The value the form saves. Null when the user has no valid choice — the
@@ -682,7 +693,7 @@ function rerankChoosersForType(ctx) {
     // category the user tapped stays put.
     if (view.auto) view.selectedId = null;
     _rebuildCatChooser(ctx);
-    if (view.auto && view.shown.length) view.selectedId = view.shown[0].id;
+    _preselectCategory(ctx);
     renderCatChooser(ctx);
     remeasureCatChooser(ctx);
   }
@@ -1213,10 +1224,12 @@ function openCatModal(id, opts = {}) {
   }
   renderCatColorSwatches();
   renderCatIconPreview();
+  clearFieldErrors('catModalOverlay');
   document.getElementById('catModalOverlay').classList.add('open');
   document.body.style.overflow = 'hidden';
   focusOnOpen(document.getElementById('catModalOverlay'), 'catEditName', 200);
   trapFocusIn(document.querySelector('#catModalOverlay .modal'), 'cat');
+  guardForm('cat', 'catModalOverlay', () => [appState.catEdit.icon, appState.catEdit.color]);
 }
 
 function renderCatIconPreview() {
@@ -1272,7 +1285,9 @@ function _handBackNewCategory(ctx, name) {
   remeasureCatChooser(ctx);
 }
 
-function closeCatModal() {
+async function closeCatModal({ force = false } = {}) {
+  if (!force && formIsDirty('cat') && !(await confirmDiscard())) return;
+  releaseFormGuard('cat');
   appState.catEdit.returnTo = null;
   document.getElementById('catModalOverlay').classList.remove('open');
   document.body.style.overflow = '';
@@ -1334,8 +1349,7 @@ async function saveCategoryEdit() {
   const icon = CAT_ICON_VALID.has(appState.catEdit.icon)
     ? appState.catEdit.icon
     : CAT_ICON_FALLBACK;
-  if (!name) {
-    toast(tr('common.nameRequired'), 'error');
+  if (showFieldErrors('catModalOverlay', [!name && ['catEditName', tr('common.nameRequired')]])) {
     return;
   }
   if (!/^#[0-9a-fA-F]{6}$/.test(appState.catEdit.color)) {
@@ -1350,7 +1364,7 @@ async function saveCategoryEdit() {
       : await api('POST', '/categories', fields);
     // closeCatModal clears the hand-back target, so read it first.
     const returnTo = appState.catEdit.returnTo;
-    closeCatModal();
+    await closeCatModal({ force: true });
     if (
       _handleQueuedWrite(result, () => {
         _applyCatLocally(editId ? 'PUT' : 'POST', editId, fields);
@@ -1366,7 +1380,7 @@ async function saveCategoryEdit() {
     if (e.message && e.message.includes('409')) {
       toast(tr('categories.exists'), 'error');
     } else {
-      toast(tr('tx.saveFailed') + e.message, 'error');
+      toastWriteError(e, 'categories.saveFailed');
     }
   }
 }
@@ -1400,7 +1414,7 @@ async function deleteCategoryEdit() {
   const editId = appState.catEdit.id;
   try {
     const result = await api('DELETE', `/categories/${editId}`);
-    closeCatModal();
+    await closeCatModal({ force: true });
     if (_handleQueuedWrite(result, () => _applyCatLocally('DELETE', editId))) return;
     await loadCategories();
     renderCategories();
@@ -1418,7 +1432,7 @@ async function deleteCategoryEdit() {
         toast(tr('categories.deleteInUse'), 'error');
       }
     } else {
-      toast(tr('tx.deleteFailed') + e.message, 'error');
+      toastWriteError(e, 'categories.deleteFailed');
     }
   }
 }

@@ -17,7 +17,11 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from .. import exceptions, models, schemas
-from ..recurring_dates import first_occurrence_on_or_after, next_occurrence
+from ..recurring_dates import (
+    first_occurrence_on_or_after,
+    next_occurrence,
+    next_scheduled_on_or_after,
+)
 from ._shared import _get_owned
 from .categories import _owned_category_exists
 from .tags import _resolve_tags
@@ -150,9 +154,12 @@ def update_recurring_rule(
     payload: "schemas.RecurringRuleUpdate",
 ) -> models.RecurringRule | None:
     """Replace the rule's fields. Existing transactions are not
-    touched. The cursor is recomputed from ``max(today, start_date)``
-    so a backdated start date on edit does NOT trigger re-materialization
-    of past occurrences — edits only affect the future.
+    touched. The cursor moves to the first occurrence on/after today in
+    the rule's own rhythm (walked from ``start_date``), so a backdated
+    start date on edit does NOT trigger re-materialization of past
+    occurrences — edits only affect the future — and an unrelated edit
+    never shifts the schedule. Skipped dates and an occurrence already
+    booked today are stepped over.
     """
     rule = _load_rule(db, user_id, rule_id)
     if rule is None:
@@ -163,8 +170,16 @@ def update_recurring_rule(
     _apply_rule_fields(rule, payload)
     rule.tags = _resolve_tags(db, user_id, payload.tags)
     today = date_type.today()
-    anchor = payload.start_date if payload.start_date > today else today
-    rule.next_occurrence_date = first_occurrence_on_or_after(rule, anchor)
+    handled = {s.skip_date for s in rule.skips}
+    if db.scalar(
+        select(models.Transaction.id).where(
+            models.Transaction.user_id == user_id,
+            models.Transaction.source_rule_id == rule.id,
+            models.Transaction.date == today,
+        )
+    ):
+        handled.add(today)
+    rule.next_occurrence_date = next_scheduled_on_or_after(rule, today, handled)
     # If the rule is paused, freeze the cursor at None so the catch-up
     # skips it cleanly regardless of dates.
     if not rule.active:

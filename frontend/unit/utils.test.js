@@ -14,6 +14,7 @@ const {
   _formatAmountWith,
   _compareUsage,
   _defaultBookingDate,
+  _amountMatcher,
   _filterTransactions,
   _txTitle,
   _withSign,
@@ -30,6 +31,8 @@ const {
   _recurringMonthStep,
   _recurringFirstOnOrAfter,
   _recurringNextOccurrence,
+  _recurringPreview,
+  _recurringState,
 } = utils;
 
 describe('_iso', () => {
@@ -96,6 +99,24 @@ describe('_parseAmountWith', () => {
     expect(_parseAmountWith('-12,50', ',')).toBe(-12.5);
   });
 
+  it('reads the other mark as the decimal point where it cannot be grouping', () => {
+    // Was 1250 — a hundredfold booking from a dot on the keyboard.
+    expect(_parseAmountWith('12.50', ',')).toBe(12.5);
+    expect(_parseAmountWith('12.5', ',')).toBe(12.5);
+    expect(_parseAmountWith('.5', ',')).toBe(0.5);
+    expect(_parseAmountWith('-12.50 €', ',')).toBe(-12.5);
+    expect(_parseAmountWith('12,50', '.')).toBe(12.5);
+    expect(_parseAmountWith('1,234.56', ',')).toBe(1234.56);
+    expect(_parseAmountWith('1.234,56', '.')).toBe(1234.56);
+  });
+
+  it('still reads three digits behind the other mark as thousands', () => {
+    expect(_parseAmountWith('1.234', ',')).toBe(1234);
+    expect(_parseAmountWith('1.234.567', ',')).toBe(1234567);
+    expect(_parseAmountWith('1,234', '.')).toBe(1234);
+    expect(_parseAmountWith('1.234.567,89', ',')).toBe(1234567.89);
+  });
+
   it('returns NaN for null/undefined and non-numeric input', () => {
     expect(_parseAmountWith(null, ',')).toBeNaN();
     expect(_parseAmountWith(undefined, ',')).toBeNaN();
@@ -119,6 +140,87 @@ describe('_formatAmountWith', () => {
         expect(_parseAmountWith(_formatAmountWith(n, sep), sep)).toBe(n);
       }
     }
+  });
+});
+
+describe('_recurringPreview', () => {
+  const monthly = (over) => ({
+    frequency: 'monthly',
+    interval: 1,
+    weekday: null,
+    dayOfMonth: 25,
+    startDate: '2026-12-25',
+    endDate: null,
+    maxOccurrences: null,
+    ...over,
+  });
+  const today = '2026-12-25';
+
+  it('new rule starting today: books one now, next month after', () => {
+    expect(_recurringPreview(monthly(), today)).toEqual({ dueNow: 1, next: '2027-01-25' });
+  });
+
+  it('new rule in the future books nothing on save', () => {
+    const f = monthly({ startDate: '2027-01-10', dayOfMonth: 10 });
+    expect(_recurringPreview(f, today)).toEqual({ dueNow: 0, next: '2027-01-10' });
+  });
+
+  it('backdated rule counts every past occurrence', () => {
+    const f = monthly({ startDate: '2026-10-25' });
+    expect(_recurringPreview(f, today)).toEqual({ dueNow: 3, next: '2027-01-25' });
+  });
+
+  it('honours the count and the end date', () => {
+    const back = { startDate: '2026-10-25' };
+    expect(_recurringPreview(monthly({ ...back, maxOccurrences: 3 }), today)).toEqual({
+      dueNow: 3,
+      next: null,
+    });
+    expect(_recurringPreview(monthly({ ...back, maxOccurrences: 4 }), today).next).toBe(
+      '2027-01-25',
+    );
+    expect(_recurringPreview(monthly({ ...back, endDate: '2026-11-30' }), today)).toEqual({
+      dueNow: 2,
+      next: null,
+    });
+  });
+
+  it('editing never books the past again and keeps the rhythm', () => {
+    const f = monthly({ frequency: 'yearly', startDate: '2025-03-28', dayOfMonth: 28 });
+    expect(_recurringPreview(f, today, { editing: true, booked: 2 })).toEqual({
+      dueNow: 0,
+      next: '2027-03-28',
+    });
+  });
+
+  it('editing on a due day: due unless today is already handled', () => {
+    const f = monthly({ startDate: '2026-10-25' });
+    expect(_recurringPreview(f, today, { editing: true }).dueNow).toBe(1);
+    expect(_recurringPreview(f, today, { editing: true, todayHandled: true })).toEqual({
+      dueNow: 0,
+      next: '2027-01-25',
+    });
+  });
+
+  it('counts what the rule has booked and steps over skips', () => {
+    const f = monthly({ startDate: '2026-10-25', maxOccurrences: 3 });
+    expect(_recurringPreview(f, today, { editing: true, booked: 3 }).next).toBeNull();
+    const opts = { editing: true, todayHandled: true, booked: 2, skips: ['2027-01-25'] };
+    expect(_recurringPreview(f, today, opts).next).toBe('2027-02-25');
+  });
+
+  it('has nothing to say without a start date', () => {
+    expect(_recurringPreview(monthly({ startDate: '' }), today)).toEqual({ dueNow: 0, next: null });
+  });
+});
+
+describe('_recurringState', () => {
+  it('tells ended from paused by the cursor', () => {
+    const next_occurrence_date = '2027-01-25';
+    expect(_recurringState({ active: true, next_occurrence_date })).toBe('active');
+    expect(_recurringState({ active: false, next_occurrence_date })).toBe('paused');
+    expect(_recurringState({ active: false, next_occurrence_date: null })).toBe('ended');
+    expect(_recurringState({ active: true, next_occurrence_date: null })).toBe('ended');
   });
 });
 
@@ -250,6 +352,34 @@ describe('recurring schedule math', () => {
   });
 });
 
+describe('_amountMatcher', () => {
+  const hits = (query, sep, amounts) => {
+    const matches = _amountMatcher(query, sep);
+    return matches && amounts.filter(matches);
+  };
+
+  it('a whole number finds every amount with that many units', () => {
+    expect(hits('50', ',', [50, 50.99, 5, 500, 150, 49.99])).toEqual([50, 50.99]);
+  });
+
+  it('decimals narrow it down', () => {
+    expect(hits('12,5', ',', [12.5, 12.59, 12.05, 12.49])).toEqual([12.5, 12.59]);
+    expect(hits('12,05', ',', [12.5, 12.05])).toEqual([12.05]);
+  });
+
+  it('accepts grouping, currency signs and a leading sign', () => {
+    expect(hits('1.234,56 €', ',', [1234.56, 1234])).toEqual([1234.56]);
+    expect(hits('1,234.56', '.', [1234.56])).toEqual([1234.56]);
+    expect(hits('−12,50', ',', [12.5])).toEqual([12.5]);
+  });
+
+  it('is null for anything that is not an amount', () => {
+    for (const q of ['', '€', 'Miete', '3 Zimmer']) {
+      expect(_amountMatcher(q, ',')).toBeNull();
+    }
+  });
+});
+
 describe('_filterTransactions', () => {
   const catNames = { 1: 'Wohnen', 2: 'Freizeit' };
   const lookup = (id) => catNames[id] || 'Sonstiges';
@@ -282,6 +412,20 @@ describe('_filterTransactions', () => {
       lookup,
     );
     expect(none).toEqual([]);
+  });
+
+  it('an amount matcher adds hits to the text query', () => {
+    const pool = [
+      { category_id: 1, desc: 'Miete', tags: [], amount: 50 },
+      { category_id: 2, desc: 'Lauf über 50 km', tags: [], amount: 12 },
+      { category_id: 2, desc: 'Kino', tags: [], amount: 12 },
+    ];
+    const state = { query: '50', categoryFilterId: null, tagFilterName: null };
+    expect(_filterTransactions(pool, state, lookup)).toEqual([pool[1]]);
+    expect(_filterTransactions(pool, state, lookup, undefined, (amount) => amount === 50)).toEqual([
+      pool[0],
+      pool[1],
+    ]);
   });
 
   it('text query matches description, category name and tags', () => {
@@ -481,13 +625,20 @@ describe('_importReport', () => {
   it('reports not-ok when nothing was imported', () => {
     const r = _importReport({ imported: 0, skipped: 1, deduped: 0, errors: [] });
     expect(r.ok).toBe(false);
-    expect(r.summary.map((s) => s.key)).toEqual(['importExport.imported', 'importExport.skipped']);
+    expect(r.summary.map((s) => s.key)).toEqual([
+      'importExport.imported',
+      'importExport.skippedOne',
+    ]);
   });
 
   it('caps the row errors and counts the overflow', () => {
     const errors = Array.from({ length: 12 }, (_, i) => ({ row: i + 2, code: 'row_invalid' }));
     const r = _importReport({ imported: 0, skipped: 12, deduped: 0, errors });
-    expect(r.summary.map((s) => s.key)).toContain('importExport.errorRows');
+    // The rows with an error are the skipped rows: counted once, not twice.
+    expect(r.summary).toEqual([
+      { key: 'importExport.imported', params: { n: 0 } },
+      { key: 'importExport.skipped', params: { n: 12 } },
+    ]);
     expect(r.rowErrors).toHaveLength(10);
     expect(r.rowErrors[0]).toEqual({ row: 2, code: 'row_invalid', params: {} });
     expect(r.moreErrors).toBe(2);
